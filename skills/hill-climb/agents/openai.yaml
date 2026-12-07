@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hill Climb"
+  short_description: "Improve something in measured steps until a target holds"
+  default_prompt: "Use $hill-climb to improve this until it reaches the target."

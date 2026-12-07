@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent usage overview</title>
+<!-- One file, no build. Open it, sign in, and it reads analytics.v_* live from central
+     ClickHouse as that login. The login stays in memory. See docs/analytics.md. -->
+<style>
+:root {
+  color-scheme: light dark;
+  --plane: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,.10); --track: #efeee9; --bar: #2a78d6;
+  --h1: #cde2fb; --h2: #86b6ef; --h3: #3987e5; --h4: #1c5cab; --h5: #0d366b;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --plane: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,.10); --track: #262624; --bar: #3987e5;
+  --h1: #104281; --h2: #1c5cab; --h3: #3987e5; --h4: #86b6ef; --h5: #cde2fb;
+} }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1060px; margin: 0 auto; padding: 20px 16px 40px; }
+[hidden] { display: none !important; }
+h1 { font-size: 16px; font-weight: 600; margin: 0; }
+h2 { font-size: 13px; font-weight: 600; margin: 0; }
+h2.section { font-size: 15px; margin: 28px 0 2px; }
+.sub, .note, footer { color: var(--muted); font-size: 12px; margin: 1px 0 10px; }
+header, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+header { justify-content: space-between; margin-bottom: 14px; }
+header .who { color: var(--ink2); font-size: 13px; display: flex; gap: 10px; align-items: center; }
+button, select, input { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:hover { background: var(--track); }
+:focus-visible { outline: 2px solid var(--bar); outline-offset: 1px; }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 12px; color: var(--ink2); }
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+#signin { max-width: 320px; margin: 12vh auto 0; display: grid; gap: 10px; }
+#signin label { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); }
+#signin input { padding: 7px 10px; font-size: 14px; }
+#signin button { background: var(--ink); color: var(--surface); border-color: var(--ink); padding: 7px; }
+#msg { color: var(--ink2); min-height: 1.4em; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 10px; }
+.tile, .panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.tile span { display: block; color: var(--ink2); font-size: 12px; }
+.tile b { display: block; font-size: 24px; font-weight: 600; line-height: 1.3; }
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.panel { grid-column: span 6; }
+@media (min-width: 760px) { .w3 { grid-column: span 3; } .w2 { grid-column: span 2; } }
+.body { transition: opacity .15s; min-height: 24px; }
+.body.stale { opacity: .45; }
+.rows { display: grid; gap: 5px 8px; align-items: center; font-size: 13px; }
+.rows .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
+.rows .hd { color: var(--muted); font-size: 11px; grid-column: span 2; }
+.rows .t { height: 10px; min-width: 24px; }
+.rows .t i { display: block; height: 100%; min-width: 2px; background: var(--bar); border-radius: 0 4px 4px 0; }
+.rows .v, td, th { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.rows .row { display: contents; }
+.rows .row:hover .k, .rows .row:hover .v { color: var(--ink); font-weight: 600; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg .g { stroke: var(--grid); } svg .a { stroke: var(--axis); } svg .c { fill: var(--bar); } svg .hit { fill: transparent; } svg .hit:hover + .c, svg .on { filter: brightness(1.25); }
+.heat { display: grid; grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 2px; font-size: 11px; color: var(--muted); }
+.heat .cell { aspect-ratio: 1; max-height: 22px; width: 100%; border-radius: 2px; background: var(--track); }
+.heat .cell:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+.heat .hr { grid-column: span 6; }
+.b1 { background: var(--h1) !important; } .b2 { background: var(--h2) !important; } .b3 { background: var(--h3) !important; }
+.b4 { background: var(--h4) !important; } .b5 { background: var(--h5) !important; }
+.key { display: flex; align-items: center; gap: 3px; margin-top: 8px; color: var(--muted); font-size: 11px; }
+.key i { width: 12px; height: 12px; border-radius: 2px; }
+details { margin-top: 8px; font-size: 12px; color: var(--ink2); }
+summary { cursor: pointer; color: var(--muted); width: max-content; }
+.scroll { max-height: 220px; overflow: auto; margin-top: 6px; }
+table { border-collapse: collapse; } td, th { padding: 2px 8px; font-weight: 400; } th { color: var(--muted); }
+td:first-child, th:first-child { text-align: left; }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+  padding: 6px 9px; font-size: 12px; color: var(--ink2); box-shadow: 0 4px 14px rgba(0,0,0,.14); max-width: 240px; overflow-wrap: anywhere; }
+#tip b { display: block; color: var(--ink); font-size: 13px; }
+footer { margin: 22px 0 0; display: grid; gap: 4px; } .note { margin: 0; }
+</style>
+
+<main>
+  <form id="signin" method="post" autocomplete="off">
+    <h1>Agent usage overview</h1>
+    <p class="sub">Sign in with your central ClickHouse login. It is kept in memory only, and you see what that login may see.</p>
+    <label>User <input id="user" required autocapitalize="none" spellcheck="false" autocomplete="off"></label>
+    <label>Password <input id="key" type="password" required autocomplete="off"></label>
+    <button>Sign in</button>
+    <p id="msg" class="sub" role="status"></p>
+  </form>
+
+  <div id="app" hidden>
+    <header>
+      <h1>Agent usage overview</h1>
+      <div class="who"><span id="who"></span><button id="out" type="button">Sign out</button></div>
+    </header>
+    <div class="filters">
+      <div class="seg" id="period" role="group" aria-label="Period">
+        <button type="button" data-d="7">7 days</button><button type="button" data-d="30">30 days</button>
+        <button type="button" data-d="90">90 days</button><button type="button" data-d="0">All</button>
+      </div>
+      <select id="person" aria-label="Person" hidden></select>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><span>Active hours</span><b data-t="h">–</b></div>
+      <div class="tile"><span>Cost at list price, USD</span><b data-t="c">–</b></div>
+      <div class="tile"><span>Prompts</span><b data-t="p">–</b></div>
+      <div class="tile"><span>Tool calls</span><b data-t="t">–</b></div>
+      <div class="tile"><span>Sessions</span><b data-t="s">–</b></div>
+    </div>
+
+    <div class="grid">
+      <section class="panel"><h2 id="dailyTitle">Active hours per day</h2>
+        <p class="sub">Gaps of five minutes or less, summed over every thread. Subagents overlap, so a day can exceed wall clock.</p><div class="body" id="daily"></div></section>
+      <section class="panel w3"><h2>List cost by model</h2><p class="sub">USD at list price, not what a subscription pays.</p><div class="body" id="models"></div></section>
+      <section class="panel w3"><h2>Top repos</h2><p class="sub">By active hours, with list cost beside them.</p><div class="body" id="repos"></div></section>
+      <section class="panel w3"><h2>When the work happens</h2><p class="sub">Active hours by weekday and hour, UTC.</p><div class="body" id="heat"></div></section>
+      <section class="panel w3"><h2>Tools by calls</h2><p class="sub">The ten most used.</p><div class="body" id="tools"></div></section>
+    </div>
+
+    <h2 class="section">Friction</h2>
+    <p class="sub">Failures and corrections are estimates from patterns in message content, counted by whole month.</p>
+    <div class="grid">
+      <section class="panel w2"><h2>Tool failures by class</h2><p class="sub">Failed tool results.</p><div class="body" id="fails"></div></section>
+      <section class="panel w2"><h2>Corrections per month</h2><p class="sub">Prompts that read as a correction.</p><div class="body" id="corr"></div></section>
+      <section class="panel w2"><h2>Stalls by kind</h2><p class="sub">Silences over five minutes in main threads, not counting waits for the person.</p><div class="body" id="stalls"></div></section>
+    </div>
+
+    <footer><div id="fresh"></div><div id="cover"></div></footer>
+  </div>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+'use strict';
+const ENDPOINT = 'http://127.0.0.1:18123/?add_http_cors_header=1&default_format=JSON&output_format_json_quote_64bit_integers=0';
+const $ = id => document.getElementById(id);
+const SVG = 'http://www.w3.org/2000/svg';
+// Every label from the database is untrusted, so text only ever enters through textContent.
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const svg = (tag, attrs, text) => { const n = document.createElementNS(SVG, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
+const num = (v, digits = 0) => Number(v).toLocaleString('en-US', { maximumFractionDigits: digits });
+const compact = v => v >= 10000 ? Number(v).toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 }) : num(v, v < 100 ? 1 : 0);
+const usd = v => '$' + (v < 10 ? Number(v).toFixed(2) : num(v)), hrs = v => num(v, 1) + ' h';
+const date = (s, o) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
+
+let cred = null, days = 30, person = '', people = [], gen = 0;
+
+// The period and the person travel as ClickHouse query parameters, never inside the SQL text.
+const WHO = "({p:String} = '' OR person = {p:String})";
+const SINCE = col => `({d:UInt32} = 0 OR ${col} >= now() - INTERVAL {d:UInt32} DAY)`;
+const DAYS = '({d:UInt32} = 0 OR day > today() - {d:UInt32})';
+const MONTHS = '({d:UInt32} = 0 OR month >= toStartOfMonth(today() - {d:UInt32}))';
+
+async function query(sql) {
+  let res;
+  try {
+    res = await fetch(`${ENDPOINT}&param_d=${days}&param_p=${encodeURIComponent(person)}`, {
+      method: 'POST', body: sql, cache: 'no-store', credentials: 'omit',
+      headers: { 'X-ClickHouse-User': cred.user, 'X-ClickHouse-Key': cred.key },
+    });
+  } catch { throw { kind: 'net' }; }
+  const text = await res.text();
+  if (res.ok) return JSON.parse(text).data;
+  const code = Number((/Code: (\d+)/.exec(text) || [])[1]) || res.status;
+  throw { kind: code === 497 ? 'refused' : [516, 192, 193, 194, 401].includes(code) ? 'auth' : 'error', code };
+}
+
+const tip = $('tip');
+function showTip(e, value, label) {
+  tip.replaceChildren(el('b', '', value), el('span', '', label));
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - r.width - 4)) + 'px';
+  tip.style.top = (e.clientY + 14 + r.height > innerHeight ? e.clientY - r.height - 10 : e.clientY + 14) + 'px';
+}
+addEventListener('scroll', () => tip.hidden = true, { passive: true });
+const hover = (node, value, label) => { node.addEventListener('pointermove', e => showTip(e, value, label)); node.addEventListener('pointerleave', () => tip.hidden = true); };
+
+function table(body, heads, rows) {
+  const d = el('details'), t = el('table'), wrap = el('div', 'scroll'), hr = el('tr');
+  heads.forEach(h => hr.append(el('th', '', h)));
+  t.append(hr);
+  rows.forEach(r => { const tr = el('tr'); r.forEach(c => tr.append(el('td', '', c))); t.append(tr); });
+  wrap.append(t); d.append(el('summary', '', 'Table'), wrap); body.append(d);
+}
+
+// Ranked horizontal bars: label, then one bar and value per measure. One series, one colour.
+function bars(body, rows, measures, name = k => k) {
+  const g = el('div', 'rows');
+  g.style.gridTemplateColumns = 'minmax(70px, 1.3fr)' + ' minmax(24px, 1fr) max-content'.repeat(measures.length);
+  if (measures.length > 1) { g.append(el('span')); measures.forEach(m => g.append(el('span', 'hd', m.head))); }
+  for (const r of rows) {
+    const row = el('div', 'row'), k = el('span', 'k', name(r.k));
+    row.append(k);
+    for (const m of measures) {
+      const max = Math.max(...rows.map(x => x[m.key]), 0) || 1, total = rows.reduce((s, x) => s + x[m.key], 0) || 1;
+      const t = el('span', 't'), i = el('i');
+      i.style.width = (100 * r[m.key] / max) + '%';
+      t.append(i); row.append(t, el('span', 'v', m.fmt(r[m.key])));
+      if (measures.length === 1) hover(row, m.fmt(r[m.key]), `${name(r.k)} · ${num(100 * r[m.key] / total)}% of those shown${m.extra ? m.extra(r) : ''}`);
+    }
+    if (measures.length > 1) hover(row, name(r.k), measures.map(m => `${m.head} ${m.fmt(r[m.key])}`).join(' · '));
+    g.append(row);
+  }
+  body.append(g);
+}
+
+// Columns over time. pts: [{label, tick, v, tip}]. Drawn at the panel's real width.
+function columns(body, pts, fmt, heads) {
+  const W = Math.max(body.clientWidth, 240), H = 170, L = 36, R = 4, T = 8, B = 20, pw = W - L - R, ph = H - T - B;
+  const max = Math.max(...pts.map(p => p.v), 0) || 1;
+  const raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find(s => s * mag >= raw) * mag;
+  const top = Math.ceil(max / step) * step, y = v => T + ph - ph * v / top, band = pw / pts.length, bw = Math.max(1, Math.min(24, band - 2));
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `${heads[1]} by ${heads[0].toLowerCase()}, table below` });
+  for (let v = 0; v <= top + step / 2; v += step) {
+    s.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v ? 'g' : 'a' }), svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, compact(v)));
+  }
+  const every = Math.ceil(pts.length / Math.max(2, Math.floor(pw / 80)));
+  pts.forEach((p, i) => {
+    const x = L + band * i + (band - bw) / 2, h = ph * p.v / top, r = Math.min(4, bw / 2, h);
+    const hit = svg('rect', { x: L + band * i, y: T, width: band, height: ph, class: 'hit' });
+    hover(hit, fmt(p.v), p.tip);
+    s.append(hit);
+    if (h > 0) s.append(svg('path', { class: 'c', 'pointer-events': 'none', d: `M${x},${T + ph}v${-(h - r)}q0,${-r} ${r},${-r}h${bw - 2 * r}q${r},0 ${r},${r}v${h - r}z` }));
+    if (i % every === 0 && (pts.length - 1 - i) >= every || i === pts.length - 1) {
+      s.append(svg('text', { x: L + band * (i + .5), y: H - 5, 'text-anchor': i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle' }, p.tick));
+    }
+  });
+  body.append(s);
+  table(body, heads, pts.filter(p => p.v).reverse().map(p => [p.tip, fmt(p.v)]));
+}
+
+function heatmap(body, rows) {
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], v = names.map(() => Array(24).fill(0));
+  rows.forEach(r => { if (v[r.w - 1]) v[r.w - 1][r.h] = r.v; });
+  const max = Math.max(...v.flat()), g = el('div', 'heat'), pad = h => String(h).padStart(2, '0');
+  names.forEach((n, w) => {
+    g.append(el('span', '', n));
+    v[w].forEach((x, h) => { const c = el('span', 'cell' + (x > 0 ? ' b' + Math.max(1, Math.ceil(5 * x / max)) : '')); hover(c, hrs(x), `${n} ${pad(h)}:00–${pad(h + 1)}:00 UTC`); g.append(c); });
+  });
+  g.append(el('span'));
+  [0, 6, 12, 18].forEach(h => g.append(el('span', 'hr', pad(h) + ':00')));
+  const key = el('div', 'key');
+  key.append(el('span', '', 'Less '));
+  for (let b = 1; b <= 5; b++) key.append(el('i', 'b' + b));
+  key.append(el('span', '', ` More · busiest hour ${hrs(max)}`));
+  body.append(g, key);
+  table(body, ['UTC', ...names], Array.from({ length: 24 }, (_, h) => [pad(h) + ':00', ...v.map(d => d[h] ? num(d[h], 1) : '')]));
+}
+
+const tile = (k, text) => document.querySelector(`[data-t="${k}"]`).textContent = text;
+const words = k => k.replaceAll('_', ' '), DAY = 864e5;
+
+// Each panel is one query and one drawing. The dashboard can copy the queries.
+const panels = {
+  tiles: {
+    sql: `SELECT sum(active_hours) h, sum(list_cost_usd) c, sum(prompts) p, sum(tool_calls) t FROM analytics.v_daily WHERE ${WHO} AND ${DAYS}`,
+    draw: ([r]) => { tile('h', compact(r.h)); tile('c', '$' + compact(r.c)); tile('p', compact(r.p)); tile('t', compact(r.t)); },
+    clear: () => [...'hcpt'].forEach(k => tile(k, '–')),
+  },
+  sessions: {
+    sql: `SELECT count() s FROM analytics.v_sessions WHERE ${WHO} AND ${SINCE('ended')}`,
+    draw: ([r]) => tile('s', compact(r.s)),
+    clear: () => tile('s', '–'),
+  },
+  daily: {
+    sql: `SELECT if({d:UInt32} = 0, toMonday(day), day) x, round(sum(active_hours), 2) v FROM analytics.v_daily WHERE ${WHO} AND ${DAYS} GROUP BY x ORDER BY x`,
+    draw(rows, body) {
+      const week = days === 0, step = week ? 7 : 1, by = new Map(rows.map(r => [r.x, r.v])), today = Math.floor(Date.now() / DAY) * DAY;
+      const start = week ? Date.parse(rows[0].x) : today - (days - 1) * DAY, pts = [];
+      for (let t = start; t <= today; t += step * DAY) {
+        const x = new Date(t).toISOString().slice(0, 10);
+        pts.push({ v: by.get(x) || 0, tick: date(x, { day: 'numeric', month: 'short' }), tip: (week ? 'Week of ' : '') + date(x, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) });
+      }
+      $('dailyTitle').textContent = week ? 'Active hours per week' : 'Active hours per day';
+      columns(body, pts, hrs, [week ? 'Week' : 'Day', 'Active hours']);
+    },
+  },
+  models: {
+    sql: `SELECT model k, round(sum(cost_usd), 2) v FROM analytics.events WHERE ${WHO} AND ${SINCE('ts')} GROUP BY k HAVING v >= 0.01 ORDER BY v DESC LIMIT 8`,
+    draw: (rows, body) => bars(body, rows, [{ key: 'v', fmt: usd }], k => k || 'model not recorded'),
+  },
+  repos: {
+    sql: `SELECT repo k, round(sum(active_hours), 1) h, round(sum(list_cost_usd), 2) c FROM analytics.v_daily WHERE ${WHO} AND ${DAYS} GROUP BY k HAVING h > 0 OR c > 0 ORDER BY h DESC, c DESC LIMIT 8`,
+    draw: (rows, body) => bars(body, rows, [{ key: 'h', fmt: hrs, head: 'Active hours' }, { key: 'c', fmt: usd, head: 'List cost' }], k => k || 'no repo'),
+  },
+  heat: {
+    sql: `SELECT toDayOfWeek(ts) w, toHour(ts) h, round(sumIf(gap_s, gap_s <= 300) / 3600, 2) v FROM analytics.events WHERE ${WHO} AND ${SINCE('ts')} GROUP BY w, h HAVING v > 0`,
+    draw: (rows, body) => heatmap(body, rows),
+  },
+  tools: {
+    sql: `SELECT tool k, count() v FROM analytics.events WHERE kind = 'tool_use' AND ${WHO} AND ${SINCE('ts')} GROUP BY k ORDER BY v DESC LIMIT 10`,
+    draw: (rows, body) => bars(body, rows, [{ key: 'v', fmt: num }], k => k || 'unnamed'),
+  },
+  fails: {
+    sql: `SELECT failure k, sum(failures) v FROM analytics.v_tool_failures WHERE ${WHO} AND ${MONTHS} GROUP BY k ORDER BY v DESC LIMIT 12`,
+    draw: (rows, body) => bars(body, rows, [{ key: 'v', fmt: num }], words),
+  },
+  corr: {
+    sql: `SELECT month x, sum(corrections) v, sum(prompts) p FROM analytics.v_correction_rate WHERE ${WHO} AND ${MONTHS} GROUP BY x HAVING p > 0 ORDER BY x`,
+    draw: (rows, body) => columns(body, rows.map(r => ({ v: r.v, tick: date(r.x, { month: 'short' }),
+      tip: `${date(r.x, { month: 'long', year: 'numeric' })} · ${num(100 * r.v / r.p, 1)}% of ${num(r.p)} prompts` })), num, ['Month', 'Corrections']),
+  },
+  stalls: {
+    sql: `SELECT stall k, count() v, round(median(gap_minutes)) m FROM analytics.v_stalls WHERE stall != 'waiting_for_person' AND ${WHO} AND ${SINCE('resumed')} GROUP BY k ORDER BY v DESC`,
+    draw: (rows, body) => bars(body, rows, [{ key: 'v', fmt: num, extra: r => ` · median ${num(r.m)} min` }], words),
+  },
+  fresh: {
+    sql: 'SELECT layer, toString(max(newest)) newest FROM analytics.v_freshness GROUP BY layer ORDER BY layer',
+    // v_freshness also counts messages, which an admin login may not read.
+    alt: "SELECT 'events' layer, toString(max(ts)) newest FROM analytics.events",
+    draw: (rows, body) => body.textContent = 'Newest data, UTC: ' + rows.map(r => `${r.layer} ${r.newest.slice(0, 16)}`).join(' · ') + '. Central refreshes every 15 minutes.',
+  },
+  cover: {
+    sql: `SELECT month, sum(tool_calls_seen) seen, sum(tool_calls_with_content) kept FROM analytics.v_coverage WHERE ${WHO} GROUP BY month ORDER BY month`,
+    refused: 'How much message content is kept is not available for this login.',
+    draw(rows, body) {
+      // Content counts as thin in a month where under half of the tool calls kept theirs.
+      const i = rows.findLastIndex(r => r.kept < r.seen / 2) + 1;
+      const share = part => { const seen = part.reduce((a, r) => a + r.seen, 0); return seen ? num(100 * part.reduce((a, r) => a + r.kept, 0) / seen) + '%' : 'none'; };
+      body.textContent = 'Friction panels come from message content, ' + (i >= rows.length ? `which is still thin: ${share(rows)} of tool calls have it.`
+        : i === 0 ? `which ${share(rows)} of tool calls have.`
+        : `which starts thin: ${share(rows.slice(0, i))} of tool calls have it before ${date(rows[i].month, { month: 'long', year: 'numeric' })}, ${share(rows.slice(i))} since.`);
+    },
+  },
+};
+
+function draw(p, body) {
+  body.replaceChildren();
+  if (p.error) p.clear?.();
+  if (p.error) body.append(el('p', 'note', p.error));
+  else if (!p.rows.length) body.append(el('p', 'note', 'Nothing in this period.'));
+  else try { p.draw(p.rows, body); } catch { body.replaceChildren(el('p', 'note', 'Could not draw this panel.')); }
+}
+
+// The settings profile allows six queries at once per user, so four run at a time.
+async function load() {
+  const g = ++gen, jobs = Object.entries(panels);
+  jobs.forEach(([id]) => $(id)?.classList.add('stale'));
+  const worker = async () => {
+    for (let job; (job = jobs.shift());) {
+      const [id, p] = job, body = $(id) || el('div');
+      let rows = [], error = '';
+      try {
+        rows = await query(p.sql).catch(e => e.kind === 'refused' && p.alt ? query(p.alt) : Promise.reject(e));
+      } catch (e) {
+        error = e.kind === 'refused' ? p.refused || 'Not available for this login.' : e.kind === 'net' ? 'Could not reach ClickHouse.' : e.kind === 'auth' ? 'The login was refused.' : `Could not load (code ${e.code}).`;
+      }
+      if (g !== gen) return;
+      Object.assign(p, { rows, error });
+      draw(p, body);
+      body.classList.remove('stale');
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+
+function setPeriod() { document.querySelectorAll('#period button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.d) === days)); }
+$('period').addEventListener('click', e => {
+  const d = Number(e.target.dataset?.d);
+  if (![0, 7, 30, 90].includes(d) || d === days) return;
+  days = d; setPeriod(); load();
+});
+$('person').addEventListener('change', e => { person = people.includes(e.target.value) ? e.target.value : ''; load(); });
+
+$('signin').addEventListener('submit', async e => {
+  e.preventDefault();
+  cred = { user: $('user').value.trim(), key: $('key').value };
+  $('msg').textContent = 'Signing in…';
+  try {
+    person = '';
+    people = (await query('SELECT DISTINCT person FROM analytics.v_daily ORDER BY person')).map(r => String(r.person));
+  } catch (err) {
+    cred = null;
+    $('msg').textContent = err.kind === 'net' ? 'Could not reach ClickHouse on 127.0.0.1:18123, or it refused this login. Is the tunnel up?'
+      : err.kind === 'refused' ? 'This login may not read analytics.' : err.kind === 'auth' ? 'Wrong user or password.' : `Sign-in failed (code ${err.code}).`;
+    return;
+  }
+  $('key').value = ''; $('msg').textContent = '';
+  $('who').textContent = cred.user;
+  const sel = $('person');
+  sel.replaceChildren(el('option', '', 'Everyone'), ...people.map(p => el('option', '', p)));
+  sel.firstChild.value = ''; sel.hidden = people.length < 2;
+  $('signin').hidden = true; $('app').hidden = false;
+  setPeriod(); load();
+});
+
+$('out').addEventListener('click', () => {
+  cred = null; gen++; person = ''; people = [];
+  for (const [id, p] of Object.entries(panels)) { p.rows = p.error = null; $(id)?.replaceChildren(); }
+  document.querySelectorAll('[data-t]').forEach(b => b.textContent = '–');
+  $('app').hidden = true; $('signin').hidden = false; $('user').focus();
+});
+
+let resizing;
+addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => {
+  if (cred) for (const id of ['daily', 'corr']) if (panels[id].rows) draw(panels[id], $(id));
+}, 150); });
+</script>
+</html>
