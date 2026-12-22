@@ -1,7 +1,7 @@
 ---
 name: glossa
 description: >
-  Work with and extend Glossa — the LLM-maintained-wiki service in this repo
+  Work with and extend Glossa — the LLM-maintained-wiki service
   (FastAPI + MongoDB + MinIO, plus an MCP server, one-way Obsidian sync,
   multi-tenant API-key auth, per-tenant quotas, and a Jinja2/HTMX dashboard).
   Use whenever the task touches Glossa: calling its HTTP API or the Python
@@ -48,7 +48,7 @@ Three pluggable interfaces (see `reference/internals.md`):
 - **`StorageBackend`** — where pages live (MinIO today; in-memory for tests; FS/S3 later).
 - **Model layer (Pydantic AI)** — who runs inference. `build_model` turns a Space's
   `llm_config` (provider / model / base-url / api-key) into a Pydantic AI model
-  (any provider — OpenAI-compatible, Anthropic, …). One driver, no legacy modes.
+  (any provider — OpenAI-compatible, Anthropic, …).
 - **SourceProvider** *(implicit)* — `push` (content stored), `pull` (`fetch_callback` keeps the host system-of-record), `url` (fetch a link), `upload` (parse a file).
 
 **The contract is stable; the implementation behind it is not.** Treat the API
@@ -154,7 +154,7 @@ curl -s -X POST $BASE/spaces/$SID/query -H "Authorization: Bearer $KEY" \
   someone else's space/job/page exists. Quota-exceeded returns **402**.
 - **Keys are shown once.** `POST …/api-keys` returns `plaintext` exactly once;
   only the SHA-256 hash is stored. Lost = rotate.
-- **LLM config is provider-agnostic** (all inference via Pydantic AI). `llm_config` is `provider`/`model`/`base_url`/`api_key_ref` — `provider` selects any provider (`openai`, `anthropic`, …) and falls back to `GLOSSA_DEFAULT_LLM_PROVIDER` when unset. The old `mode=byo`/`hosted` (`LLMMode`) semantics are **gone**; Anthropic is just `provider: anthropic` (runs with thinking + prompt caching).
+- **LLM config is provider-agnostic** (all inference via Pydantic AI). `llm_config` is `provider`/`model`/`base_url`/`api_key_ref` — `provider` selects any provider (`openai`, `anthropic`, …) and falls back to `GLOSSA_DEFAULT_LLM_PROVIDER` when unset. Anthropic is `provider: anthropic` (runs with thinking + prompt caching).
 - **Jobs are in-process** (`asyncio.create_task`). A job in flight at restart is
   stuck in `running`; the per-space lock is an `asyncio.Lock` (single-worker).
 - **Chat is request-scoped and read-mostly.** `POST …/chat` reads the wiki

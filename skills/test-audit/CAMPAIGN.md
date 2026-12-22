@@ -3,16 +3,14 @@
 Campaign mode prunes one subsystem's whole test surface in one PR: a package,
 plugin, service, or one core area. The value bar, retention bar, candidate
 evidence, and validation in [SKILL.md](SKILL.md) apply to every lane. This file
-adds the order of work and lessons from a full campaign (examples below come
-from pruning a chat-channel integration). Each step ends on its completion
+adds the order of work. Each step ends on its completion
 criterion; do not start the next step early.
 
 ## 1. Baseline
 
 Record the subsystem's test and support line counts and every test file's
 pass/fail state at a pinned main-branch SHA. Keep baseline failures in their own
-list: in the reference campaign, all three were real delivery bugs, not stale
-tests.
+list: they can be real product bugs rather than stale tests.
 
 Done when every in-scope test file has a recorded baseline result.
 
@@ -44,18 +42,17 @@ unless its rows need different marks; then mark each row.
   table case, a stronger boundary suite, or the shared owner in another package;
 - `D`: delete, naming the proof that remains, or why no contract exists.
 
-Judge a test by its assertions, not its name. One test named for retiring a
-progress indicator actually asserted the indicator was _not_ cleared.
+Judge a test by its assertions, not its name: a name can claim the
+opposite of what the test asserts.
 
 Done when every declaration in the lane has a mark and an evidence line.
 
 ## 4. Layer plan per lane
 
 Treat the per-test ledger as input, not as the edit list. A second read-only
-pass, starting from the ledger, looks for the redundant **layer**. In the
-reference campaign, several dispatch suites replayed the same shared component
-through one mocked collaborator, alongside stronger real-stream and
-HTTP-fixture suites. Name the **keeper** suite for each contract. Prefer the
+pass, starting from the ledger, looks for the redundant **layer**: for
+example, several suites that replay one shared component through a mocked
+collaborator, alongside stronger real-stream or HTTP-fixture suites. Name the **keeper** suite for each contract. Prefer the
 real transport boundary with a fake network over a mocked collaborator. Correct
 any ledger errors this pass finds.
 
@@ -79,8 +76,7 @@ Done when every lane plan is applied and each lane's keepers pass.
 Before claiming completion, have independent reviewers compare deleted
 coverage against the keepers, one reviewer per boundary group. They look for
 contracts that lost their only proof. They also look for new assertions that
-cannot fail, such as a rejection row the production code never reaches. The
-reference review found nine real gaps and one unreachable assertion.
+cannot fail, such as a rejection row the production code never reaches.
 
 For each restored contract, make one deliberate **mutation** of the production
 owner and confirm the keeper goes red. Then restore the source byte for byte.

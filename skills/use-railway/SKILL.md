@@ -43,7 +43,7 @@ Railway has three agent-facing operation paths. Choose the path that matches the
 
 If multiple paths are available, choose the one that preserves the needed context. The CLI fits workflows that need the current repo, local credentials, SSH, database scripts, or exact command output. Remote MCP fits OAuth-scoped platform operations that do not need local files or CLI state.
 
-Optional: an already configured in-process CLI MCP (`railway mcp local`) can supply operations not available through hosted MCP. A bare `railway mcp` now starts the hosted MCP proxy using CLI authentication; it is not the in-process server. Published plugin configs connect directly to hosted MCP with editor OAuth.
+Optional: an already configured in-process CLI MCP (`railway mcp local`) can supply operations not available through hosted MCP. A bare `railway mcp` starts the hosted MCP proxy using CLI authentication; it is not the in-process server. Published plugin configs connect directly to hosted MCP with editor OAuth.
 
 Prefer `railway api` (CLI 5.28+) for GraphQL execution. The legacy `scripts/railway-api.sh` remains a compatibility fallback for older CLIs; see [request.md](references/request.md).
 
@@ -76,7 +76,7 @@ Match the environment name (case-insensitive) to get the `environmentId`.
 
 Route by user intent *before* running preflight checks. The preflight ceremony below is for diagnostic and configuration work — it adds friction when the user just wants to ship something or sign up.
 
-**Deploy-from-cwd intent** ("deploy", "ship", "push to Railway", "deploy this app"):
+**Deploy-from-cwd intent** ("deploy", "push to Railway", "deploy this app"):
 - Skip the `railway whoami` / `railway status` preflights.
 - Run `railway up` directly — it self-validates auth, signs the user in (the CLI opens a browser) if they're unauthenticated, and chains into project + service creation and deploy.
 - Announce intent before invoking: *"Running `railway up` — it'll sign you in if needed and deploy this directory."*
@@ -182,11 +182,11 @@ Forces the device-code flow (RFC 8628): prints a sign-in link and a short code f
 
 **Agent harness, human present**: when the CLI detects an agent harness (Claude Code, Cursor, Codex, …) with a human at the keyboard, `railway up` opens the browser and skips the confirm prompt — the agent invocation is treated as consent. A real human still has to complete OAuth in the browser.
 
-**Device-code sign-in: relay the link immediately (CRITICAL):**
+**Device-code sign-in: relay the link immediately:**
 
 When the CLI can't open a browser (sandboxed shell, container, SSH, no `DISPLAY`), unauthed `railway up` and `railway login` print a sign-in URL + short code and then **block, polling for up to 10 minutes** while the user completes sign-in. The code expires after 10 minutes. If you run this as a normal foreground command, your harness buffers the output until the command exits — **the user never sees the link until the code is already dead**. This is the #1 cause of failed agent-driven signups. Handle it like this:
 
-1. **Preferred — background execution** (e.g. Claude Code: `run_in_background`, then poll with `BashOutput`):
+1. **Preferred — background execution** (e.g. Claude Code: `run_in_background`, then read the output file it reports):
    - Start the command in the background.
    - Poll its output. The instant a sign-in block appears (`Sign in with one click: <url>` on newer CLIs, or `Sign in at: <url>` / `Enter this code: <code>` on older ones), **stop everything and relay it to the user verbatim** — do not summarize, shorten, or defer it. Prefer the one-click URL when present; otherwise relay the URL and code together. Tell the user to open the link now.
    - Leave the command running and keep polling. When the user completes sign-in, the same process picks up the session and continues into the deploy on its own. Then verify per the deploy rules below.
@@ -266,8 +266,8 @@ railway status --json                                    # current context
 railway whoami --json                                    # auth and workspace info
 railway project list --json                              # list projects
 railway service list --json                              # services in current environment (verify before retrying `add`)
-railway add --database <type> --json                     # add one database; ALWAYS pass --json
-railway add --service <name> --json                      # add empty service; ALWAYS pass --json
+railway add --database <type> --json                     # add one database; pass --json so the result can be parsed
+railway add --service <name> --json                      # add empty service; pass --json so the result can be parsed
 railway variable list --service <svc> --json             # list variables
 railway variable set KEY=value --service <svc>           # set a variable
 railway domain list --service <svc> --json               # domains and DNS status

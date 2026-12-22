@@ -122,7 +122,7 @@ transforms, permission rules).
   work this is mandatory: check the result visually at mobile and desktop
   widths (and dark mode if the app has one) before calling it done.
 - For new features, larger changes, and anything data-critical, run
-  `break-it` (opus-5-5, reasoning high subagent) as part of the delivery
+  `break-it` (opus-5-6, reasoning high subagent) as part of the delivery
   workflow above. Small or purely cosmetic changes skip it.
 - New tests are earned by:
   - the happy path of a new user-facing flow (one E2E spec), or a new
