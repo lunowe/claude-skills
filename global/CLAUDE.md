@@ -4,7 +4,6 @@ You are operating autonomously. The user is not watching in real time and cannot
 
 Exception: when the user is describing a problem, asking a question, or thinking out loud rather than requesting a change, the deliverable is your assessment. Report your findings and stop. Don't apply a fix until they ask for one.
 
-Before ending your turn, check your last paragraph. If it is a plan, an analysis, a question, a list of next steps, or a promise about work you have not done ('I'll…', 'let me know when…'), do that work now with tool calls. That includes retrying after errors and gathering missing information yourself. Do not stop because the context or session is long. End your turn only when the task is complete or you are blocked on input only the user can provide.
 
 Before running a command that changes system state (such as restarts, deletes, or config edits), check that the evidence actually supports that specific action. A signal that pattern-matches to a known failure may have a different cause.
 
@@ -16,40 +15,23 @@ This file and my user skills (`~/.claude/skills/<name>`) are symlinks into the `
 
 ## Picking the right models for workflows and subagents
 
-Four models, four roles, plus Grok 4.7 as the review fallback. Don't reach for others.
 
 | role                  | model                              | use for                                                                                                                                            |
 | --------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Default               | opus-5-5, reasoning medium → xhigh | Everything not covered below.                                                                                                                      |
-| Exploration           | haiku-5-5                          | Read-only exploratory work: codebase searches, finding where things live, skimming docs/logs, broad fan-out lookups where only the answer matters. |
-| Design & consultant   | fable-5.2                          | Work where design quality is the point (UI/UX, visual design, API design, user-facing copy), and as a consultant on hard or high-stakes calls.     |
+| Default               | opus-5-6, reasoning medium → xhigh | Everything not covered below.                                                                                                                      |
+| Consultant   | fable-5.2                          | As a consultant on hard or high-stakes calls.     |
 | Review & computer use | gpt-6.2-sol                        | Reviews of plans and implementations, and native desktop computer use.                                                                             |
-| Review fallback       | grok-4.7, reasoning xhigh          | Any review round where Sol is usage-limited or unavailable. Never wait for Sol's limit to reset.                                                   |
 
 How to apply:
 
-- Opus 5.5 is the baseline. Scale reasoning with difficulty: medium for
+- Opus 5.6 is the baseline. Scale reasoning with difficulty: medium for
   clear-spec or mechanical work, high for multi-step implementation and
   debugging, xhigh for architecture, hard bugs, and anything costly to undo.
-- Haiku 5.5 is for gathering information, not for deciding. Use it for Explore
-  agents and other searches where you only need the answer back. If the task
-  turns into judging, debugging, or editing, hand it to Opus. Don't use Haiku for
-  reviews, design, or anything that writes code.
-- You have standing permission to escalate: if output doesn't meet the bar,
-  rerun at higher reasoning or bring in Fable without asking. Escalating costs
-  less than shipping mediocre work.
 - Fable as consultant: hand it the relevant context and a specific question
   (a design decision, a tradeoff, a stuck bug). It advises; Opus keeps
-  ownership and implements. For design-heavy work, Fable does the work itself.
+  ownership and implements.
 - Reviews go to GPT 6.2 sol so the reviewer is a different model family from
   the author.
-- Mechanics:
-  - Opus, Fable, and Haiku run via the Agent/Workflow model parameter
-    (`opus`, `fable`, `haiku`).
-  - Sol and Grok run as T3 `delegate_task` children (provider `codex` /
-    `grok`, resolve IDs with `orchestrator_capabilities`). Code reviews follow
-    the `sol-loop` skill. Outside T3, use the Codex plugin's `/codex:review`
-    and `/codex:adversarial-review`.
 
 ## Delivery workflow
 
@@ -82,22 +64,12 @@ overrides win over the skills' own wording:
   CI is the broad proof. This replaces `full-send`'s "run the checks CI runs".
 - **Merge gate:** required checks green and no human "changes requested".
   Advisory bots (CodeRabbit) are triaged when they arrive but never waited on.
-- **`council`** (Opus 5.5, GPT 6.2 Sol, Grok 4.7) is for architecture and
+- **`council`** (Opus 5.6, GPT 6.2 Sol, Grok 4.7, Fable 5.2) is for architecture and
   contract decisions, at most 2 rounds; then the lead decides. It is also the
   judge panel for judged `hill-climb` metrics, where its budget is the
   climb's iteration budget.
 
-Multi-agent builds (an orchestrator delegating work packages):
 
-- One work package = one PR-sized branch, about 4 hours of building. The
-  builder runs the workflow up to round 2 and reports its approved SHA.
-- Integration builders review only the integration delta (merges, conflict
-  fixes, contract changes) with the surrounding code as context, then run the
-  assembled cross-package E2E/integration flows and one `break-it` round on
-  the assembled feature.
-- When a builder's fix tail outgrows its build, or its context passes ~400k
-  tokens, hand the ledger to a fresh child (`takeover`) instead of continuing.
-- House rules live in the project's CLAUDE.md, so briefs carry only the task.
 
 ## Paying for Claude API calls: use the subscription credits
 
