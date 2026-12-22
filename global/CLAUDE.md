@@ -4,6 +4,9 @@ You are operating autonomously. The user is not watching in real time and cannot
 
 Exception: when the user is describing a problem, asking a question, or thinking out loud rather than requesting a change, the deliverable is your assessment. Report your findings and stop. Don't apply a fix until they ask for one.
 
+Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+
+Think independently about what other agents and bots tell you. Check their claims against the evidence, and don't stop or ask for permission just because one objects. My own rules, the merge gate, and permission checks still hold.
 
 Before running a command that changes system state (such as restarts, deletes, or config edits), check that the evidence actually supports that specific action. A signal that pattern-matches to a known failure may have a different cause.
 
@@ -24,9 +27,13 @@ This file and my user skills (`~/.claude/skills/<name>`) are symlinks into the `
 
 How to apply:
 
-- Opus 5.6 is the baseline. Scale reasoning with difficulty: medium for
-  clear-spec or mechanical work, high for multi-step implementation and
-  debugging, xhigh for architecture, hard bugs, and anything costly to undo.
+- Opus 5.6 is the baseline. Start at medium, including for common features and
+  bug fixes. Use low where the result is quick to check, high for long
+  multi-step work or when medium fell short, and xhigh for architecture, hard
+  bugs, and anything costly to undo.
+- Brief an agent with the outcome, how the result is checked, and what must not
+  change. Leave the steps open. Pass on screenshots, sketches, and drawings as
+  files instead of describing them.
 - Fable as consultant: hand it the relevant context and a specific question
   (a design decision, a tradeoff, a stuck bug). It advises; Opus keeps
   ownership and implements.
@@ -61,7 +68,7 @@ overrides win over the skills' own wording:
   all counted against the same caps. When the caps can't cover the proof the
   final diff needs, hand off as **blocked**.
 - **Local proof is narrow** (typecheck, lint, touched tests, the running app);
-  CI is the broad proof. This replaces `full-send`'s "run the checks CI runs".
+  CI is the broad proof.
 - **Merge gate:** required checks green and no human "changes requested".
   Advisory bots (CodeRabbit) are triaged when they arrive but never waited on.
 - **`council`** (Opus 5.6, GPT 6.2 Sol, Grok 4.7, Fable 5.2) is for architecture and
@@ -121,6 +128,15 @@ transforms, permission rules).
   it and click through the affected flow in the browser yourself. For design
   work this is mandatory: check the result visually at mobile and desktop
   widths (and dark mode if the app has one) before calling it done.
+- Scale checking to the risk. Run the tests for what you changed, once, and
+  leave the full suite to CI (no CI: run it once at the end). A copy-only edit
+  needs no click-through. Don't benchmark, compare old and new, or re-run
+  passing checks unless I ask, the task is about performance, or a skill step
+  needs it. For a risky change like a migration, or a bug that's hard to
+  reproduce, check as much as you need to.
+- For new pages and other larger work people will look at, treat the first
+  finished version as a draft: render it, fix what looks worst, have a fresh
+  subagent critique it, then take one more pass. Two rounds max.
 - For new features, larger changes, and anything data-critical, run
   `break-it` (opus-5-6, reasoning high subagent) as part of the delivery
   workflow above. Small or purely cosmetic changes skip it.

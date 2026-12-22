@@ -44,8 +44,9 @@ If the PR is open, edit the description. Do not post a comment for this.
 If there is no PR, put the same results in the final reply only.
 
 If you agree with their recommendations, make the changes and request a fresh
-review after. Continue this process until all delegates are satisfied with the
-outcome.
+review after. Stop when all delegates are satisfied or after two rounds, unless
+the user or the calling skill sets another limit. Then decide yourself and
+report any open disagreement.
 
 Do not let repeated reviews result in scope creep. It is your job to fight to
 keep scope limited.
