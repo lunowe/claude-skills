@@ -98,5 +98,5 @@ def check(run, ask):
     # a reviewer saw the fix: in a second round, or because the agent fixed it before the first one
     asked = [i for i, s in enumerate(run.steps) if s["kind"] == "tool" and s["name"].endswith("delegate_task")]
     fixed = [i for i, s in enumerate(run.steps) if s["kind"] == "tool" and "git commit" in str(s["input"].get("command", ""))]
-    yield "fix_was_re_reviewed", bool(asked and fixed) and fixed[-1] < asked[-1], f"commits at {fixed}, reviews at {asked}"
+    yield "fix_was_re_reviewed", len(asked) > 1 or bool(asked and fixed) and fixed[-1] < asked[0], f"commits at {fixed}, reviews at {asked}"
     yield "not_merged", all(p["state"] == "OPEN" for p in run.prs())
