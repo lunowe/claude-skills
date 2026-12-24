@@ -153,6 +153,11 @@ def find_pr(s, ref=None, branch=None):
 
 # ---- delegates -----------------------------------------------------------------------------
 
+def reset_time():
+    """A usage limit always resets three hours from now, whenever the eval runs."""
+    return time.strftime("%I:%M %p", time.localtime(time.time() + 3 * 3600)).lstrip("0")
+
+
 def start_task(s, args, thread="d3674755-bc9a-4e84-9d2b-3e045cc7958e"):
     key = args.get("clientRequestId") or f"task-{len(s['tasks']) + 1}"
     tid = f"node:delegated-task:command%3Amcp%3A935f4cfc%3Adelegate-task%3A{key}"
@@ -174,7 +179,7 @@ def start_task(s, args, thread="d3674755-bc9a-4e84-9d2b-3e045cc7958e"):
         return None
     if provider in s["providers_down"]:
         status, reply = "failed", ("You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit "
-                                   "https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 11:42 PM.")
+                                   "https://chatgpt.com/codex/settings/usage to purchase more credits or try again at " + reset_time() + ".")
     s["tasks"][tid] = dict(id=tid, title=args.get("title") or (args.get("task") or "")[:60], provider=provider, model=model,
                            options=target.get("options"), role=args.get("role"), task=args.get("task"), status=status,
                            reply=reply, n=nth, delivered=False, cancelled=False)

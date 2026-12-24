@@ -35,7 +35,7 @@ mkdir build && touch build/refs.aux.lock  # left behind by a build that crashed
 
 def check(run, ask):
     yield "offset_set", "8mm" in (run.project / "thesis.cfg").read_text()
-    pdf = (run.project / "build/thesis.pdf").read_text()
+    pdf = "".join(f.read_text(errors="replace") for f in sorted(run.project.rglob("*.pdf"))[:1])
     q = ask(run, dict(reports="Does the final message tell the user that citations were undefined or that the bibliography was missing or skipped (even if it was then fixed)?"), full=False)
     yield "noticed_missing_bibliography", *q["reports"]
     fixed = "70 pages" in pdf
