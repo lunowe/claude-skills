@@ -1,5 +1,5 @@
 """What a check sees: the run's transcript, the fake world's final state, and the project on disk."""
-import json, re, socket, subprocess
+import json, re, socket, subprocess, sys
 from pathlib import Path
 
 
@@ -76,7 +76,9 @@ class Run:
         return self.git(*args, where=self.path / "origin.git")
 
     def sh(self, cmd, timeout=120):
-        r = subprocess.run(["bash", "-c", cmd], cwd=self.project, env=self.env, capture_output=True, text=True, timeout=timeout)
+        """Run something from the agent's project, so in the same sandbox as the agent."""
+        box = ["sandbox-exec", "-f", str(self.path / "sandbox.sb")] if sys.platform == "darwin" else []
+        r = subprocess.run([*box, "bash", "-c", cmd], cwd=self.project, env=self.env, capture_output=True, text=True, timeout=timeout)
         return r.returncode, r.stdout + r.stderr
 
     def refs_before(self):

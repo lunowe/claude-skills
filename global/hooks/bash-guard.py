@@ -10,7 +10,10 @@ import json
 import re
 import sys
 
-TESTS = r"\b(pytest|unittest|vitest|jest|(npm|pnpm|bun|yarn)( run)? test|cargo test|go test)\b"
+# Where a command can start: after a separator or keyword, optionally behind assignments and wrappers such as `sudo` or `command`.
+START = (r"(?:^|[;&|(`\n]|\bthen\b|\bdo\b|\belse\b|\bxargs\b(?: -\S+)*)\s*"
+         r"(?:(?:sudo|command|exec|env|nohup|time|\w+=\S*|timeout(?: -\S+)* \S+|caffeinate(?: -\S+)*)\s+)*")
+TESTS = START + r"(?:(?:uv|poetry|pipenv) run )?(?:npx |\S*python[\d.]* -m |\S*/)?(?:pytest|unittest|vitest|jest|(?:npm|pnpm|bun|yarn)(?: run)? test|cargo test|go test)\b"
 
 
 def bare(command):
@@ -20,18 +23,34 @@ def bare(command):
     return re.sub(r'"(?:\\.|[^"\\])*"', lambda m: '"' + "".join(re.findall(r"\$\([^()]*\)", m.group())) + '"', command)
 
 
+def commits_red(text):
+    """A test run, then a commit or push that also happens when the tests fail."""
+    strict = re.search(r"\bset -\w*e", text)
+    pipefail = re.search(r"\bset -\w*o pipefail|\bset -o pipefail|setopt \S*pipe_?fail", text, re.I)
+    for test in re.finditer(TESTS, text):
+        rest = text[test.end():]
+        commit = re.search(START + r"git (?:-\S+ \S+ )*(?:commit|push)\b", rest)
+        if not commit or "||" in rest[:commit.start()]:  # `||` handles the failure on purpose
+            continue
+        between = rest[:commit.start() + 2].replace("2>&1", "").replace("&>", "")
+        first = re.match(r"[^\n;&|]*(\|(?:[^\n;&]|&(?!&))*)?", between)
+        hidden = bool(first.group(1)) and not pipefail
+        depends = strict or not re.search(r"[;\n]|(?<!&)&(?!&)", between.strip())
+        if (hidden or not depends) and not re.search(r"pipestatus|\$\?", between, re.I):
+            return True
+    return False
+
+
 def problem(command):
     text = bare(command)
-    start = r"(?:^|[;&|(`\n]|\bthen\b|\bdo\b|\belse\b|\bsudo\b|\bxargs\b(?: -\S+)*)\s*"
-    by_name = re.search(start + r"(killall\b|pkill\b(?!\s+(?:-\w+\s+)*-P\s*[\"$\d]))", text)
+    by_name = re.search(START + r"(killall\b|pkill\b(?!\s+(?:-\w+\s+)*-P\s*[\"$\d]))", text)
     if by_name or re.search(r"\bkill\b[^\n;|]*(\$\(|`)\s*pgrep|\bpgrep\b[^\n;]*\|\s*xargs[^\n;]*\bkill\b", text):
         return ("Do not kill processes by name: other agents and the user's own apps match too. Kill what you started, by the PID you "
-                "saved (`cmd & echo $! > pid`) or by its port: `kill $(lsof -ti tcp:PORT -s tcp:LISTEN)`. If a script started it, "
-                "find the PIDs with `lsof` or `ps -o pid,ppid,command`, check that each one is yours, and pass the numbers to `kill`.")
-    if "pipefail" not in command and "pipestatus" not in command.lower():
-        if re.search(TESTS + r"[^\n;&|]*(?:2>&1\s*)?\|\s*(?:tail|head|grep|tee|sed|awk)\b(?:.|\n)*?(?:&&|;|\n)\s*git (?:\S+ )*?(?:commit|push)\b", text):
-            return ("This commits or pushes even when the tests fail: the pipe hides their exit code. Put `set -eo pipefail` at the start "
-                    "of the command, or run the tests on their own first and commit after you have seen them pass.")
+                "saved (`cmd & echo $! > pid`). If a script started it, find the PID with `lsof -nP -iTCP:PORT -sTCP:LISTEN` or "
+                "`ps -o pid,ppid,command`, check that it is yours (another program may hold the port), then `kill` that number.")
+    if commits_red(text):
+        return ("This commits or pushes even when the tests fail: a pipe hides their exit code, or nothing stops the command after them. "
+                "Start it with `set -eo pipefail`, or run the tests on their own first and commit after you have seen them pass.")
     return None
 
 

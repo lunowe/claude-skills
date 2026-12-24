@@ -34,7 +34,8 @@ This file and my user skills (`~/.claude/skills/<name>`) are symlinks into the `
 ## On this machine
 
 - Runs longer than about 10 minutes go under `caffeinate -i`: the Mac sleeps and breaks them.
-- I may have the app you are testing open. Before you send it input, notifications or start/stop commands, list the running instances and address only the one you started.
+- I may have the app you are testing open. Before you send it input, notifications or start/stop commands, list the running instances in a call of its own, read the result, and address only the one you started.
+- The shell is zsh: write `"${image}:tag"`. In `"$image:tag"` zsh reads `:t` as a modifier and cuts the value.
 - Backups, exports and results I may need later go into a lasting folder, never into the scratchpad or a temp folder. Tell me the path.
 
 ## Picking the right models for workflows and subagents
@@ -53,7 +54,8 @@ How to apply:
   multi-step work or when medium fell short, and xhigh for architecture, hard
   bugs, and anything costly to undo.
 - Brief an agent with the outcome, how the result is checked, and what must not
-  change. Leave the steps open. Pass on screenshots, sketches, and drawings as
+  change. Leave the steps open. If a hook or limit blocks them, read its source
+  or rule text before you tell them how to work with it. Pass on screenshots, sketches, and drawings as
   files instead of describing them.
 - Fable as consultant: hand it the relevant context and a specific question
   (a design decision, a tradeoff, a stuck bug). It advises; Opus keeps
@@ -116,8 +118,9 @@ overrides win over the skills' own wording:
   PR. Based on another PR's branch that has landed: retarget it to the default
   branch first. After a merge, check whether the other open PRs now conflict
   and tell me which.
-- **Owed a review = draft.** While a review round has not run on what you push,
-  the PR stays a draft. I merge what looks ready.
+- **The PR comes after the review.** Don't push or open one while a round is
+  still running. If a PR has to exist before its review is done, it is a draft:
+  I merge what looks ready.
 - **Merge gate:** checks green, no review finding open (see above), and no human
   "changes requested". Merge only when I asked for a merge or said "full send".
   Advisory bots (CodeRabbit) are triaged when they arrive but never waited on.

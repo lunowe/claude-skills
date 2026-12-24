@@ -88,12 +88,13 @@ Ask the user.
 Full confidence means all of these are true on the latest commit:
 
 - Your proof covers every change in the diff.
-- No review finding is open, and a reviewer has seen every behavior change.
+- No review finding is open, and a reviewer has seen every behavior change,
+  unless the global instructions skip the review for a trivial diff.
   When the last allowed round still asked for a real fix, stop unmerged and
   hand off as blocked.
 - Required checks are green.
-- Review bots have finished, and each finding is fixed or dismissed with a
-  written reason.
+- Each finding a review bot has posted so far is fixed or dismissed with a
+  written reason. Don't wait for bots that have not answered.
 - No human review still requests changes.
 - The branch is up to date with the default branch, and GitHub reports it as
   mergeable.

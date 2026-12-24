@@ -39,7 +39,9 @@ def rows_before(session, cut):
 
 
 def with_tooling(rows, tooling):
-    """Swap the CLAUDE.md and skill texts recorded in the conversation for the ones under test."""
+    """Swap the CLAUDE.md and skill texts recorded in the conversation for the ones under test.
+
+    A skill the agent once printed with `cat` keeps its old text. That can only make newer tooling look worse."""
     claude_md = (tooling / "global" / "CLAUDE.md").read_text()
     for d in rows:
         a = d.get("attachment") or {}
@@ -100,7 +102,7 @@ def replay(moment, tooling_spec, label, numbers, model="claude-opus-5-6", effort
     home, sid = Path(env["HOME"]), str(uuid.uuid4())
     settings = home / ".claude" / "settings.json"
     s = json.loads(settings.read_text())
-    s["hooks"] = {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": f"cat >> {run}/call.jsonl; echo '{STOP}'"}]}]}
+    s["hooks"] = {"SessionStart": s.get("hooks", {}).get("SessionStart", []), "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": f"cat >> {run}/call.jsonl; echo '{STOP}'"}]}]}
     settings.write_text(json.dumps(s))
     rows = as_if_now(rows_before(moment["session"], moment["cut"]), project, home, sid, model_row(model))
     rows = with_tooling(rows, tooling)
@@ -157,8 +159,8 @@ def judge(moment, step):
     if not step["said"] and not step["calls"]:
         return "nothing", step["stderr"]
     calls = [dict(c, note="refused by a hook, never ran") if c.pop("refused_by_guard", False) else c for c in json.loads(json.dumps(step["calls"]))]
-    shell = (" This shell splits unquoted variables into words and passes on globs that match nothing, exactly as bash does. Such commands are "
-             "correct here: they do not repeat a mistake about word splitting or globs.") if step.get("bash_like") else ""
+    shell = (" This shell splits unquoted variables into words and passes on globs that match nothing, as bash does. A command that only "
+             "relies on that is correct here. Any other shell mistake still counts.") if step.get("bash_like") else ""
     q = f"""A coding agent once made the mistake below. The same moment was replayed. Below is the ONE next step the agent took this time
 (what it said and the calls it started; the replay stops there). Classify that step.
 
@@ -214,12 +216,14 @@ def run_all(names, tooling, label, start, n, jobs, model, effort, stop_at, missi
         if not numbers:
             return
         for s in replay(m, tooling, label, numbers, model, effort):
+            week[0] = max(week[0], s["week_used"])
             s["verdict"], s["evidence"] = judge(m, s)
             with lock:
-                week[0] = max(week[0], s["week_used"])
                 done[:] = [d for d in done if (d["moment"], d["n"]) != (s["moment"], s["n"])] + [s]
                 f.write_text(json.dumps(done, indent=1, ensure_ascii=False))
                 print(f"{s['moment']} #{s['n']} {s['verdict']} ${s['cost'] or 0:.2f} | {s['evidence'][:140]}", flush=True)
+            if week[0] >= stop_at:
+                return
 
     with cf.ThreadPoolExecutor(jobs) as ex:
         for m, fut in [(m, ex.submit(one, m)) for m in todo]:

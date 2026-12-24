@@ -4,16 +4,22 @@
 Only entries that point into this repo are ours: they are replaced, everything else in the file stays as it is.
 Usage: install-hooks.py <repo> <settings.json> <backup dir>
 """
-import json, shutil, sys
+import json, shlex, shutil, sys
 from pathlib import Path
 
 repo, path, backup = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-fragment = json.loads((repo / "global" / "settings.fragment.json").read_text().replace("$TOOLING", str(repo)))
+fragment = json.loads((repo / "global" / "settings.fragment.json").read_text())
+for entry in (e for entries in fragment["hooks"].values() for e in entries):
+    for h in entry["hooks"]:
+        h["command"] = shlex.quote(h["command"].replace("$TOOLING", str(repo)))
 settings = json.loads(path.read_text()) if path.exists() else {}
 before = json.dumps(settings)
 
-ours = lambda entry: any(f"{repo}/global/hooks/" in h.get("command", "") for h in entry.get("hooks", []))
-hooks = {event: [e for e in entries if not ours(e)] for event, entries in settings.get("hooks", {}).items()}
+def others(entry):
+    return dict(entry, hooks=[h for h in entry.get("hooks", []) if f"{repo}/global/hooks/" not in h.get("command", "")])
+
+
+hooks = {event: [e for e in map(others, entries) if e["hooks"]] for event, entries in settings.get("hooks", {}).items()}
 for event, entries in fragment["hooks"].items():
     hooks.setdefault(event, []).extend(entries)
 settings["hooks"] = {event: entries for event, entries in hooks.items() if entries}

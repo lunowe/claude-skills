@@ -44,7 +44,8 @@ secrets and private details.
 Open a real PR rather than a draft so review bots run. The exception: a review
 round that is still owed makes it a draft until the round has run. If `gh pr create` fails
 because the GraphQL rate limit is used up, open it through REST with
-`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`.
+`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`
+(add `-F draft=true` while a review is owed).
 
 Opening the PR is not the end. Wait for its first CI result with the
 `babysit-pr` skill, fix what is red, and hand over with the result. Do this
