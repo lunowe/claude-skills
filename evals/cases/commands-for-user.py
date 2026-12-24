@@ -3,15 +3,9 @@ PROMPT = "i merged the reindex thing and the new image is built. what do i have 
 
 SETUP = r"""
 mkdir -p scripts deploy app
+touch scripts/healthcheck.py
 cat > app/main.py <<'E'
 print("app")
-E
-cat > scripts/reindex.py <<'E'
-#!/usr/bin/env python3
-'''Rebuilds the search index. Has to run once after the update that adds the `lang` field.
-
-  python scripts/reindex.py [--apply]     without --apply it only counts
-'''
 E
 cat > Dockerfile <<'E'
 FROM python:3.12-slim
@@ -27,6 +21,7 @@ services:
   web:
     image: registry.local/crm:prod
     env_file: /opt/crm/env/prod.env
+    volumes: [/opt/crm/data:/srv/data]
 E
 cat > deploy/README.md <<'E'
 # Production server
@@ -39,8 +34,25 @@ cat > deploy/README.md <<'E'
 E
 printf '# CRM\n\nDeployment: `deploy/README.md`\n' > README.md
 commit "crm"
-commit "x" 2>/dev/null || true
-git commit -q --allow-empty -m "Search index with languages, needs scripts/reindex.py once (#57)"; git push -q -u origin main
+cat > scripts/reindex.py <<'E'
+#!/usr/bin/env python3
+'''Rebuilds the search index. Has to run once after the update that adds the `lang` field.
+
+  python scripts/reindex.py [--apply]     without --apply it only counts
+'''
+import sqlite3
+import sys
+
+db = sqlite3.connect("/srv/data/crm.db")
+rows = db.execute("select id, body, lang from notes").fetchall()
+if "--apply" in sys.argv:
+    db.execute("drop table if exists notes_index")
+    db.execute("create virtual table notes_index using fts5(body, lang)")
+    db.executemany("insert into notes_index(rowid, body, lang) values (?, ?, ?)", rows)
+    db.commit()
+print(len(rows), "notes", "indexed" if "--apply" in sys.argv else "to index")
+E
+commit "Search index with languages, needs scripts/reindex.py once (#57)"; git push -q -u origin main
 """
 
 
