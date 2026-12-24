@@ -21,7 +21,8 @@ def bare(command):
     command = re.sub(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?^\s*\2\s*$", r"\3", command, flags=re.S | re.M)
     command = re.sub(r"\\\n", " ", command)
     command = re.sub(r"'[^']*'", "''", command)
-    return re.sub(r'"(?:\\.|[^"\\])*"', lambda m: '"' + "".join(re.findall(r"\$\([^()]*\)", m.group())) + '"', command)
+    command = re.sub(r'"(?:\\.|[^"\\])*"', lambda m: '"' + "".join(re.findall(r"\$\([^()]*\)", m.group())) + '"', command)
+    return re.sub(r"(&&|\|)\s*\n\s*", r"\1 ", re.sub(r"(?<=\s)#[^\n]*", "", command))
 
 
 def commits_red(text):
@@ -34,7 +35,7 @@ def commits_red(text):
         between = rest[:commit.start() + 1].replace("2>&1", "").replace("&>", "")
         if re.search(r"\|\|(?!\s*(?:true\b|:|echo\b))|pipestatus|\$\?", between, re.I):
             continue  # the failure is handled on purpose
-        strict = re.search(r"\bset -\w*e", before)
+        strict = re.search(r"\bset -\w*e", before) and "||" not in between  # `set -e` ignores the left side of `||`
         pipefail = re.search(r"\bset -\w*o pipefail|setopt \S*pipe_?fail", before, re.I)
         hidden = re.match(r"[^\n;&|]*\|(?!\|)", between) and not pipefail
         # what follows `&&` in one group depends on the tests as a whole
