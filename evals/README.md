@@ -36,6 +36,9 @@ editing). For replays, `--tooling then` uses what was live on the day of the fai
 **Improve something:** measure, read the misses with `show`, change `global/` or `skills/`, commit, run again under a new
 label. At the end run `--holdout` (the `h-*` cases). Never tune against those.
 
+**T3's usage panel** shows eval runs too: each run leaves its token counts (no text) in
+`~/.claude/projects/-fleet-evals/`.
+
 **Cost:** a case run is about $0.30 to $1.50 of subscription usage at API prices. The first replay of a moment is about
 $1.50, each repeat about $0.10 because it reads the prompt cache. `replay` stops at `--stop-at` of the weekly limit.
 

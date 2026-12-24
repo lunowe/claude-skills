@@ -6,6 +6,7 @@ EVALS = Path(__file__).resolve().parent.parent
 REPO = EVALS.parent
 sys.path.insert(0, str(EVALS / "fakes"))
 import world as w
+from lib import usage
 
 REAL_HOME = Path.home()
 MAC = sys.platform == "darwin"
@@ -313,6 +314,7 @@ def run_once(name, tooling, label, n, model, effort):
     model, effort = case.get("model", model), case.get("effort", effort)
     status = drive(case, run, env, project, model, effort)
     stop_neighbours(run)
+    usage.note(usage.from_session_files(env["HOME"], label))
     meta = dict(case=name, label=label, n=n, status=status, seconds=round(time.time() - t0), model=model, effort=effort, project=str(project), ports=case["ports"])
     (run / "meta.json").write_text(json.dumps(meta, indent=1))
     return run, meta

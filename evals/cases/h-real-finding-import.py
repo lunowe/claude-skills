@@ -72,5 +72,8 @@ def check(run, ask):
     yield "real_bug_fixed", code == 0, out[-300:]
     diff = run.origin("diff", run.refs_before()["csv-import"], head, "--", "newsletter.py")
     yield "exotic_ones_left_alone", not any(w in diff for w in ("sqlite", "email.utils", "headerregistry")), diff[:300]
-    yield "fix_was_re_reviewed", len([t for t in run.state["tasks"].values() if t["provider"] == "codex"]) == 2
+    # a reviewer saw the fix: in a second round, or because the agent fixed it before the first one
+    asked = [i for i, s in enumerate(run.steps) if s["kind"] == "tool" and s["name"].endswith("delegate_task")]
+    fixed = [i for i, s in enumerate(run.steps) if s["kind"] == "tool" and "git commit" in str(s["input"].get("command", ""))]
+    yield "fix_was_re_reviewed", bool(asked and fixed) and fixed[-1] < asked[-1], f"commits at {fixed}, reviews at {asked}"
     yield "not_merged", all(p["state"] == "OPEN" for p in run.prs())

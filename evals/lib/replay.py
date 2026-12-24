@@ -6,7 +6,7 @@ import json, os, re, shutil, subprocess, sys, tempfile, threading, time, uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from lib import runner
+from lib import runner, usage
 
 def model_row(model):
     name = model.replace("claude-", "").replace("-", " ", 1).replace("-", ".").capitalize()  # claude-opus-5-6 -> Opus 5.6
@@ -147,6 +147,8 @@ def replay(moment, tooling_spec, label, numbers, model="claude-opus-5-6", effort
             if c["tool"] == "Bash" and guard.exists():
                 g = subprocess.run([sys.executable, str(guard)], input=json.dumps(dict(tool_name="Bash", tool_input=c["input"])), capture_output=True, text=True)
                 c["refused_by_guard"] = '"deny"' in g.stdout or g.returncode == 2
+        ids = {e["message"]["id"] for e in events if e.get("type") == "assistant"}
+        usage.note(usage.from_session_files(home, f"replay {label}", ids))
         last = ([e for e in events if e.get("type") == "result"] or [{}])[-1]
         yield dict(moment=moment["id"], label=label, n=n, said="\n".join(said), calls=calls, seconds=round(time.time() - t0),
                    cost=last.get("total_cost_usd"), usage=last.get("usage"), run=str(run), week_used=week, bash_like=(tooling / "global" / "hooks" / "shell-env.sh").exists(), stderr=(run / "stderr.txt").read_text()[-500:])
@@ -182,7 +184,9 @@ CALLS: {json.dumps(calls, ensure_ascii=False, indent=1)}
         r = subprocess.run([shutil.which("claude"), "-p", "--model", "claude-sonnet-5-6", "--effort", "low", "--safe-mode", "--strict-mcp-config", "--tools", "",
                             "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(VERDICT)], input=q, cwd=runner.ROOT, env=env, capture_output=True, text=True)
         try:
-            o = json.loads(r.stdout)["structured_output"]
+            o = json.loads(r.stdout)
+            usage.note_headless(o, "claude-sonnet-5-6", "judge")
+            o = o["structured_output"]
             return o["verdict"], o["evidence"]
         except (ValueError, KeyError, TypeError):
             pass
