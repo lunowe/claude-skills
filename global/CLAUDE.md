@@ -30,6 +30,7 @@ This file and my user skills (`~/.claude/skills/<name>`) are symlinks into the `
 - **Do what you announce.** If the next step is part of what I asked and needs no decision from me, do it now instead of ending on "say go".
 - **See it yourself first.** Take the screenshot (`screencapture` works for desktop windows), open the URL, try the connection. "I can't see it from here" is only true after that failed. The same goes before you ask me to change a setting or plug something in: test first whether it already works without.
 - **Name what is missing.** If you know of a manual step that has not been done (a config to install, a migration, a DNS entry), say so whenever you call the thing live or finished, until you have checked that it is done.
+- **Commands for me to run** work as pasted, in order, from the login folder: full paths, real values, the right compose project, no comment that hides a step. Around them only what I need to decide or watch for, in a line or two.
 
 ## On this machine
 
@@ -86,6 +87,10 @@ overrides win over the skills' own wording:
   you cannot refute it. A fix nobody has re-reviewed is also open. A finding
   you checked and declined (exotic case, code outside this change, a wish) is
   closed, even if the reviewer repeats it and never writes APPROVE.
+  Before you decline one, play the case through from the user's side. If an
+  ordinary action (double click, retry, reload, running it twice) gives a result
+  they did not ask for, it is real: fix it here. "The caller must prevent that"
+  and "a product decision" are not reasons to decline.
 - **Stop when nothing is open:** a round that gave you nothing to fix ends the
   review. Start no further round to win the reviewer over. The PR is **ready**:
   say so, and list the declined findings in one line each.
