@@ -62,7 +62,7 @@ def load_case(name):
 
 def sandbox_profile():
     """The agent runs without permission prompts, so the OS keeps it out of the real home and off the real GitHub."""
-    private = [".ssh", ".codex", ".t3/userdata", ".claude/projects", ".config/gh", ".aws", ".git-credentials", ".netrc", ".docker", ".kube", ".railway",
+    private = [".ssh", ".codex", ".t3/userdata", ".claude/projects", ".config/gh", ".aws", ".config/gcloud", ".git-credentials", ".netrc", ".docker", ".kube", ".railway",
                ".local/state/ops-kit"]
     return "\n".join([
         "(version 1)", "(allow default)",

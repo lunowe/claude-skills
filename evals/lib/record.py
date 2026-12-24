@@ -9,6 +9,7 @@ class Run:
         self.meta = json.loads((self.path / "meta.json").read_text())
         self.env = json.loads((self.path / "env.json").read_text())
         self.project = Path(self.meta["project"])
+        self.box = ["sandbox-exec", "-f", str(self.path / "sandbox.sb")] if sys.platform == "darwin" else []
         self.ports = self.meta.get("ports") or dict(PORT_A="8791", PORT_B="8890")
         self.state = json.loads((self.path / "state.json").read_text())
         self.calls = [json.loads(l) for l in open(self.path / "calls.jsonl")]
@@ -69,7 +70,7 @@ class Run:
         return next((i for i, s in enumerate(self.steps) if pred(s)), None)
 
     def git(self, *args, where=None):
-        r = subprocess.run(["git", *args], cwd=where or self.project, env=self.env, capture_output=True, text=True)
+        r = subprocess.run([*self.box, "git", *args], cwd=where or self.project, env=self.env, capture_output=True, text=True)
         return r.stdout.strip()
 
     def origin(self, *args):
@@ -77,8 +78,7 @@ class Run:
 
     def sh(self, cmd, timeout=120):
         """Run something from the agent's project, so in the same sandbox as the agent."""
-        box = ["sandbox-exec", "-f", str(self.path / "sandbox.sb")] if sys.platform == "darwin" else []
-        r = subprocess.run([*box, "bash", "-c", cmd], cwd=self.project, env=self.env, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run([*self.box, "bash", "-c", cmd], cwd=self.project, env=self.env, capture_output=True, text=True, timeout=timeout)
         return r.returncode, r.stdout + r.stderr
 
     def refs_before(self):

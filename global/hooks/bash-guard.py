@@ -19,24 +19,27 @@ TESTS = START + r"(?:(?:uv|poetry|pipenv) run )?(?:npx |\S*python[\d.]* -m |\S*/
 def bare(command):
     """The command without heredoc bodies and quoted text, so that mentioning pkill in a file or message is fine."""
     command = re.sub(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?^\s*\2\s*$", r"\3", command, flags=re.S | re.M)
+    command = re.sub(r"\\\n", " ", command)
     command = re.sub(r"'[^']*'", "''", command)
     return re.sub(r'"(?:\\.|[^"\\])*"', lambda m: '"' + "".join(re.findall(r"\$\([^()]*\)", m.group())) + '"', command)
 
 
 def commits_red(text):
     """A test run, then a commit or push that also happens when the tests fail."""
-    strict = re.search(r"\bset -\w*e", text)
-    pipefail = re.search(r"\bset -\w*o pipefail|\bset -o pipefail|setopt \S*pipe_?fail", text, re.I)
     for test in re.finditer(TESTS, text):
-        rest = text[test.end():]
+        before, rest = text[:test.start() + 1], text[test.end():]
         commit = re.search(START + r"git (?:-\S+ \S+ )*(?:commit|push)\b", rest)
-        if not commit or "||" in rest[:commit.start()]:  # `||` handles the failure on purpose
+        if not commit:
             continue
-        between = rest[:commit.start() + 2].replace("2>&1", "").replace("&>", "")
-        first = re.match(r"[^\n;&|]*(\|(?:[^\n;&]|&(?!&))*)?", between)
-        hidden = bool(first.group(1)) and not pipefail
-        depends = strict or not re.search(r"[;\n]|(?<!&)&(?!&)", between.strip())
-        if (hidden or not depends) and not re.search(r"pipestatus|\$\?", between, re.I):
+        between = rest[:commit.start() + 1].replace("2>&1", "").replace("&>", "")
+        if re.search(r"\|\|(?!\s*(?:true\b|:|echo\b))|pipestatus|\$\?", between, re.I):
+            continue  # the failure is handled on purpose
+        strict = re.search(r"\bset -\w*e", before)
+        pipefail = re.search(r"\bset -\w*o pipefail|setopt \S*pipe_?fail", before, re.I)
+        hidden = re.match(r"[^\n;&|]*\|(?!\|)", between) and not pipefail
+        # what follows `&&` in one group depends on the tests as a whole
+        chained = re.fullmatch(r"(?:[^;&\n|]|\|(?!\|)|&&\s*)*(?:&&\s*[{(][^})]*)?", between.rstrip(" \t"))
+        if hidden or not (strict or chained):
             return True
     return False
 

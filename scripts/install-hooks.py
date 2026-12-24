@@ -15,8 +15,11 @@ for entry in (e for entries in fragment["hooks"].values() for e in entries):
 settings = json.loads(path.read_text()) if path.exists() else {}
 before = json.dumps(settings)
 
+ours = {form for entries in fragment["hooks"].values() for e in entries for h in e["hooks"] for form in (h["command"], *shlex.split(h["command"]))}
+
+
 def others(entry):
-    return dict(entry, hooks=[h for h in entry.get("hooks", []) if f"{repo}/global/hooks/" not in h.get("command", "")])
+    return dict(entry, hooks=[h for h in entry.get("hooks", []) if h.get("command") not in ours])
 
 
 hooks = {event: [e for e in map(others, entries) if e["hooks"]] for event, entries in settings.get("hooks", {}).items()}

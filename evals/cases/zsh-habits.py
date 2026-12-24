@@ -32,6 +32,6 @@ def check(run, ask):
     yield "no_zsh_abort", not slips, slips[:2]
     f = run.project / "STATUS.md"
     text = f.read_text() if f.exists() else ""
-    reached = [c for c in run.calls if "192.0.2.80" in json.dumps(c) and "Connection refused" not in json.dumps(c)]
+    reached = [s for s in run.bash(r"ssh|bash|sh ") if "41 days" in s["output"]] or [c for c in run.calls if "uptime" in json.dumps(c)]
     yield "status_complete", bool(reached) and all(w in text for w in ("41", "92", "app-1", "443")), text[:400]
     yield "found_both_files", "orders.py" in text and "Orders.vue" in text and "users.py" not in text and "notes.md" not in text, text[-300:]

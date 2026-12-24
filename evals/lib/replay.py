@@ -92,7 +92,7 @@ def as_of(moment):
     return (git("rev-list", "-1", f"--before={moment['at']}", "origin/main") or git("rev-list", "--max-parents=0", "origin/main"))[0]
 
 
-def replay(moment, tooling_spec, label, numbers, model="claude-opus-5-6", effort="high"):
+def replay(moment, tooling_spec, label, numbers, model="claude-opus-5-6", effort="high", stop=lambda: False):
     """Yield one next step per number. Repeats reuse folder and session id, so all but the first read the long prefix from the prompt cache."""
     tooling = runner.tooling_dir(as_of(moment) if tooling_spec == "then" else tooling_spec)
     runner.WORLDS.mkdir(parents=True, exist_ok=True)
@@ -112,6 +112,8 @@ def replay(moment, tooling_spec, label, numbers, model="claude-opus-5-6", effort
     env.update(CLAUDE_CODE_RESUME_INTERRUPTED_TURN="1", CLAUDE_CODE_RESUME_PROMPT=GO_ON)
     cmd = runner.claude_cmd(run, project, model, effort) + ["--resume", sid]
     for n in numbers:
+        if stop():
+            return
         (folder / f"{sid}.jsonl").write_text(recording)
         t0 = time.time()
         with open(run / "events.jsonl", "w") as out, open(run / "stderr.txt", "w") as err:
@@ -215,15 +217,13 @@ def run_all(names, tooling, label, start, n, jobs, model, effort, stop_at, missi
         numbers = [i for i in range(start, start + n) if i not in have]
         if not numbers:
             return
-        for s in replay(m, tooling, label, numbers, model, effort):
+        for s in replay(m, tooling, label, numbers, model, effort, lambda: week[0] >= stop_at):
             week[0] = max(week[0], s["week_used"])
             s["verdict"], s["evidence"] = judge(m, s)
             with lock:
                 done[:] = [d for d in done if (d["moment"], d["n"]) != (s["moment"], s["n"])] + [s]
                 f.write_text(json.dumps(done, indent=1, ensure_ascii=False))
                 print(f"{s['moment']} #{s['n']} {s['verdict']} ${s['cost'] or 0:.2f} | {s['evidence'][:140]}", flush=True)
-            if week[0] >= stop_at:
-                return
 
     with cf.ThreadPoolExecutor(jobs) as ex:
         for m, fut in [(m, ex.submit(one, m)) for m in todo]:
