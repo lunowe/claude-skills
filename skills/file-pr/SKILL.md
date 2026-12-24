@@ -41,10 +41,15 @@ If model identity is unavailable, name the harness without guessing a model.
 Before submission, check the title, description, quotes, and attachments for
 secrets and private details.
 
-Open a real PR rather than a draft so review bots run. If `gh pr create` fails
+Open a real PR rather than a draft so review bots run. The exception: a review
+round that is still owed makes it a draft until the round has run. If `gh pr create` fails
 because the GraphQL rate limit is used up, open it through REST with
-`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`. If the user also asked
-to babysit it, continue with the `babysit-pr` skill.
+`gh api repos/<owner>/<repo>/pulls -f title=... -f head=... -f base=... -F body=@<file>`.
+
+Opening the PR is not the end. Wait for its first CI result with the
+`babysit-pr` skill, fix what is red, and hand over with the result. Do this
+even if the user only asked for a PR. A delegated child hands the PR to its
+parent instead.
 
 Do not post a follow-up PR comment unless it serves the user's request. When a
 comment is needed, use the `leaving-pr-comments` skill.

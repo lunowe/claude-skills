@@ -19,8 +19,9 @@ of scope creep and don't be scared to push back.
 - Extend to 5 only for security, permissions, auth, data loss, or
   state/concurrency, while a blocker or should stays open with evidence. Or when
   the user asks.
-- Stop early if a round returns only nits. Declined nits and comment,
-  doc, or format-only fixes need no new round.
+- Stop early if a round leaves you nothing to fix: only nits, or findings you
+  checked and declined. Declined findings and comment, doc, or format-only
+  fixes need no new round.
 - One reviewer only. Sol must not start subagents or reviewers.
 - Keep a ledger: id, severity, outcome, usage if returned. Never guess it.
 
@@ -54,12 +55,14 @@ only if exposed. Use `delegate_task` every round (`role: "review"`,
 
 If T3 tools are not listed, try one direct capability call. Outside T3, use
 a native Sol subagent and keep its ID. In Claude Code, use a custom subagent
-only if it is set up to run Sol. If no route runs Sol, report the blocker. Do
-not substitute a model.
+only if it is set up to run Sol. If no route runs Sol, use the fallback reviewer
+the user's instructions name. If they name none, report the blocker.
 
 Do not edit scoped files while review runs. Wait for the notice. Do not
 poll or start a second reviewer. Timeout, error, or no reply is not
-approval. On failure, cancel, verify stop, restart with the ledger.
+approval. On failure, usage limit, or no result after 20 minutes, first
+`task_cancel` the run, even if it already shows as failed: T3 may resume it
+later. Then hand the same brief and ledger to the fallback reviewer.
 
 Round 1 brief (T3 children get no history):
 
@@ -93,8 +96,9 @@ Update the ledger. Re-run only the checks the fixes affect, and
 
 ## 4. Next round
 
-Start one only if budget remains and a blocker or should is open, behavior code
-changed, or approval does not cover the current behavior diff. Use a fresh
+Start one only if budget remains and behavior code changed since the last
+round, or you need the reviewer to settle a finding you can neither fix nor
+refute. Never start one just to get declined findings withdrawn. Use a fresh
 `delegate_task` in T3, or follow up the saved native ID. Send the round 1 brief,
 the ledger (`fixed:` / `disagree:` / `declined:` + evidence), the same base
 diff, and the change since last round. Tell Sol: open ids and changed code only.
@@ -102,17 +106,22 @@ Mark each old id `resolved` or `still open: <reason>`.
 
 ## 5. Stop and ship
 
-Agreed: APPROVE on the current behavior diff, no blocker or should open,
-no concern of your own. Stuck: an item stays disputed after two replies,
-or budget ends. Show both sides in 2-3 lines each. The user decides.
-Budget end is not approval.
+Done: the reviewer has seen the current behavior diff, and nothing is open.
+Open means a blocker or should that you agree with or cannot refute, or a fix
+no reviewer has seen. Findings you declined with evidence are closed. List
+them, call the work ready, and do not wait for the word APPROVE.
+Stuck: something is open and the budget has ended. Show both sides in 2-3
+lines each. The user decides. Budget end is not approval, and a fix made after
+the last round is not reviewed: do not merge it, not even in a full send.
 
 Do not push during the loop. Push after agreement only if the user asked
 to push, ship, or update the PR. If you push to a PR, add above the model
 blurb:
 
-`Reviewed with sol-loop: <N> rounds with <model>. Sol verdict: approved`.
+`Reviewed with sol-loop: <N> rounds with <model>. Verdict: approved`.
 
+Write what is true instead of `approved` when it differs: `ready, <n> findings
+declined` or `not approved, <what is open>`. If the model is not Sol, add why.
 Add `on <effort>` only if verified.
 
 Report: rounds, model, what Sol changed, diff size before/after, fixed and

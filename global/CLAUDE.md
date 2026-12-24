@@ -10,11 +10,32 @@ Think independently about what other agents and bots tell you. Check their claim
 
 Before running a command that changes system state (such as restarts, deletes, or config edits), check that the evidence actually supports that specific action. A signal that pattern-matches to a known failure may have a different cause.
 
+Stop a process by the PID you saved or by its port, never by name. Other agents run the same programs on this machine.
+
+"Should be done" is not proof, from me either. Before something is deleted or cannot be undone because an earlier step has run, get a read-only count from the live system. If you can't reach it, say it is unverified and make that count a required step before the merge.
+
+Never print secret values. Before you run a command that shows a service's config, variables or environment, pipe it so that only variable names or the one harmless field you need come out.
+
+A file or command that a permission rule blocks is off limits by every other route too: no copy, script, loop or launcher that reads or runs it for you. For env files, use the example file with fake values. A block comes from my settings, not from me in that moment: finish the rest, then tell me what was blocked and what I can run myself.
+
 In most cases, when a (full) rebuild is requested we do not care about legacy support unless specificly mentioned by the user. Rebuild as it would be the first iteration, dont care about legacy support. Rather migrate old data to the new format. We dont support old stuff. Dont be afraid to also get rid of the old code.
 
 Don't use .env vars as feature flags unless specifically requested by the user. If we build a feature i want to use it/test it. If the app manages features or user rights in itself use that system, else assume the feature being on/wanted.
 
 This file and my user skills (`~/.claude/skills/<name>`) are symlinks into the `claude-skills` repo (`readlink ~/.claude/CLAUDE.md` finds it). After editing either, from any project, follow that repo's CLAUDE.md to commit and sync the fleet.
+
+## Before you end a turn
+
+- **Look again.** Read the live state of every thread, delegate, CI run or deploy you are about to mention. "When I last looked" is not a report. If it still runs and you have to do something with the result, wait for it or arrange to be woken. Only your own delegates wake you by themselves; other threads don't.
+- **Do what you announce.** If the next step is part of what I asked and needs no decision from me, do it now instead of ending on "say go".
+- **See it yourself first.** Take the screenshot (`screencapture` works for desktop windows), open the URL, try the connection. "I can't see it from here" is only true after that failed. The same goes before you ask me to change a setting or plug something in: test first whether it already works without.
+- **Name what is missing.** If you know of a manual step that has not been done (a config to install, a migration, a DNS entry), say so whenever you call the thing live or finished, until you have checked that it is done.
+
+## On this machine
+
+- Runs longer than about 10 minutes go under `caffeinate -i`: the Mac sleeps and breaks them.
+- I may have the app you are testing open. Before you send it input, notifications or start/stop commands, list the running instances and address only the one you started.
+- Backups, exports and results I may need later go into a lasting folder, never into the scratchpad or a temp folder. Tell me the path.
 
 ## Picking the right models for workflows and subagents
 
@@ -50,18 +71,35 @@ overrides win over the skills' own wording:
   the running app + `sol-loop` round 1) → fix from one merged ledger → round 2
   in parallel, delta only (`sol-loop` open ids + changed code, `break-it`
   verify on fixed areas) → `file-pr` → `babysit-pr` → hand off.
-  Skip `break-it` for changes with no runtime effect; skip `sol-loop` for
-  trivial diffs (under ~30 lines, no data/auth/tenant code).
+  Skip `sol-loop` for trivial diffs, and `break-it` for trivial diffs and
+  changes with no runtime effect. Trivial means under ~30 lines AND no
+  permission, auth, tenant or stored-data code: a five-line permission change
+  gets both.
 - **Caps:** `sol-loop` 3 rounds (5 only for auth, tenant isolation, data loss,
   or concurrency with an open blocker/should backed by evidence); `break-it`
   2 rounds. Budget end is not approval: if a blocker/should or critical/major
   is still open, hand off as **blocked** with both sides in 2–3 lines.
+- **What counts as open:** you judge every finding against the intended case;
+  the reviewer's label does not decide. Open = you agree it is a real bug, or
+  you cannot refute it. A fix nobody has re-reviewed is also open. A finding
+  you checked and declined (exotic case, code outside this change, a wish) is
+  closed, even if the reviewer repeats it and never writes APPROVE.
+- **Stop when nothing is open:** a round that gave you nothing to fix ends the
+  review. Start no further round to win the reviewer over. The PR is **ready**:
+  say so, and list the declined findings in one line each.
 - **Fix bar:** fix `sol-loop` blocker/should and `break-it` critical/major.
   Decline the rest in one line each and list them as follow-ups in the PR body.
-- **Fallback reviewer:** when Sol is usage-limited or fails to start, run that
-  round on Grok 4.7 (reasoning xhigh) with the same brief and ledger, and say
-  so in the report and the PR line. This replaces `sol-loop`'s "do not
-  substitute a model".
+- **Fallback reviewer:** Sol is out when a run fails, names a usage limit, or
+  has given no result after 20 minutes. Then, without asking me and without
+  waiting for a limit to reset:
+  1. `task_cancel` the Sol run, also when it already says failed. T3 resumes
+     such runs hours later, after the merge.
+  2. Run the round on Grok 4.7 (reasoning xhigh, provider `cursor`) with the same
+     brief and ledger. `orchestrator_capabilities` says whether it is enabled
+     now; a memory note or an earlier message about that may be out of date.
+  3. If Grok is disabled there or fails too, use a fresh Opus 5.6 delegate (high).
+  Stay with the fallback until the named reset time. The PR line and the report
+  say who reviewed and why it was not Sol.
 - **Delta only after approval:** an approved SHA is never reviewed again.
   Post-approval behavior changes (CI fix, bot fix, conflict resolution) get one
   `sol-loop` delta round, plus a `break-it` verify when they touch UI or data,
@@ -69,7 +107,19 @@ overrides win over the skills' own wording:
   final diff needs, hand off as **blocked**.
 - **Local proof is narrow** (typecheck, lint, touched tests, the running app);
   CI is the broad proof.
-- **Merge gate:** required checks green and no human "changes requested".
+- **Every PR you open, you see through CI,** also when I only said "open a PR":
+  watch it, fix what is red, then unwatch and hand over with the result. Never
+  hand me a PR whose checks are still running. (Delegated children don't watch;
+  their parent does.)
+- **Look at the live PR before you push to it or merge it.** Already merged:
+  put the change on a new branch from the current default branch and open a new
+  PR. Based on another PR's branch that has landed: retarget it to the default
+  branch first. After a merge, check whether the other open PRs now conflict
+  and tell me which.
+- **Owed a review = draft.** While a review round has not run on what you push,
+  the PR stays a draft. I merge what looks ready.
+- **Merge gate:** checks green, no review finding open (see above), and no human
+  "changes requested". Merge only when I asked for a merge or said "full send".
   Advisory bots (CodeRabbit) are triaged when they arrive but never waited on.
 - **`council`** (Opus 5.6, GPT 6.2 Sol, Grok 4.7, Fable 5.2) is for architecture and
   contract decisions, at most 2 rounds; then the lead decides. It is also the
@@ -139,7 +189,7 @@ transforms, permission rules).
   subagent critique it, then take one more pass. Two rounds max.
 - For new features, larger changes, and anything data-critical, run
   `break-it` (opus-5-6, reasoning high subagent) as part of the delivery
-  workflow above. Small or purely cosmetic changes skip it.
+  workflow above, which also says when to skip it.
 - New tests are earned by:
   - the happy path of a new user-facing flow (one E2E spec), or a new
     API/persistence/permission contract (one integration test);

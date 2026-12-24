@@ -46,7 +46,10 @@ one appears.
    smallest change that works. Fix the case that happened, not every case
    that could. If you are on the default branch, create a branch first.
 2. **Prove it.** Get proof for every change you made. See "Proof".
-3. **Get feedback.** Use the `sol-loop` skill to verify changes.
+3. **Get feedback.** Use the `sol-loop` skill to verify changes, and in
+   parallel `break-it` to attack them in the running app. The user's
+   instructions say when either may be skipped. Name a skipped one in the
+   report.
 4. **File the PR** with the `file-pr` skill. Rebase onto the latest default
    branch first. Add one short line to the description that says how you proved
    the change.
@@ -85,6 +88,9 @@ Ask the user.
 Full confidence means all of these are true on the latest commit:
 
 - Your proof covers every change in the diff.
+- No review finding is open, and a reviewer has seen every behavior change.
+  When the last allowed round still asked for a real fix, stop unmerged and
+  hand off as blocked.
 - Required checks are green.
 - Review bots have finished, and each finding is fixed or dismissed with a
   written reason.

@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "$TOOLING/global/hooks/shell-env.sh", "timeout": 5}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "$TOOLING/global/hooks/bash-guard.py", "timeout": 5}]}
+    ]
+  }
+}
