@@ -1,0 +1,46 @@
+{
+ "permissions": {
+  "deny": [
+   "Bash(bw *)",
+   "Bash(bw)",
+   "Bash(ops vault unlock *)",
+   "Bash(ops vault unlock)",
+   "Bash(terraform destroy *)",
+   "Bash(terraform apply -destroy *)",
+   "Bash(docker volume rm *)",
+   "Bash(docker volume prune *)",
+   "Bash(docker system prune *)",
+   "Bash(docker compose down -v*)",
+   "Bash(docker compose down --volumes*)",
+   "Bash(aws s3 rb *)",
+   "Bash(aws s3 rm *)",
+   "Bash(aws s3api delete-bucket *)",
+   "Bash(aws s3api delete-object *)",
+   "Bash(aws s3api delete-objects *)",
+   "Bash(rclone purge *)",
+   "Bash(rclone delete *)",
+   "Bash(rclone deletefile *)",
+   "Read(~/.local/state/ops-kit/**)",
+   "Read(**/*.env.local)"
+  ],
+  "ask": [
+   "Bash(ops * --apply*)",
+   "Bash(ops run --no-redact *)",
+   "Bash(terraform apply*)"
+  ]
+ },
+ "attribution": {
+  "commit": "",
+  "pr": ""
+ },
+ "workflowKeywordTriggerEnabled": false,
+ "alwaysThinkingEnabled": true,
+ "promptSuggestionEnabled": false,
+ "awaySummaryEnabled": false,
+ "enabledPlugins": {
+  "pydantic-ai@claude-plugins-official": true,
+  "codex@openai-codex": true,
+  "mattpocock-skills@claude-plugins-official": true,
+  "typesafe@typesafe-ai": true
+ }
+}

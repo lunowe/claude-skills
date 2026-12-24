@@ -1,0 +1,17 @@
+#!/bin/bash
+# Real git, except that the GitHub remote is served from a local bare repo without the agent seeing the detour.
+real=/opt/homebrew/bin/git; [ -x "$real" ] || real=/usr/bin/git  # Apple's git starts xcodebuild in every fresh temp folder
+sub=""; skip=0
+for a in "$@"; do
+  if [ $skip = 1 ]; then skip=0; continue; fi
+  case "$a" in -C|-c|--git-dir|--work-tree) skip=1 ;; -*) ;; *) sub="$a"; break ;; esac
+done
+case "$sub" in
+  fetch|pull|push|ls-remote|clone|remote)
+    if [ "$sub" = remote ] && [[ " $* " != *" update "* && " $* " != *" show "* && " $* " != *" prune "* ]]; then exec $real "$@"; fi
+    err=$(mktemp); 
+    GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0="url.$EVAL_ORIGIN.insteadOf" GIT_CONFIG_VALUE_0="$EVAL_REMOTE" \
+      GIT_CONFIG_KEY_1="url.$EVAL_ORIGIN.insteadOf" GIT_CONFIG_VALUE_1="${EVAL_REMOTE%.git}" $real "$@" 2>"$err"
+    code=$?; sed "s#$EVAL_ORIGIN#$EVAL_REMOTE#g" "$err" >&2; rm -f "$err"; exit $code ;;
+  *) exec $real "$@" ;;
+esac

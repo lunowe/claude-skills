@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Evals for the fleet's agent tooling. See README.md.
+
+  fleet-eval run  [CASE ...] [--tooling REF|DIR] [--label L] [-n 3] [-j 12] [--model M] [--effort E]
+  fleet-eval grade LABEL [CASE ...]        re-run the checks on stored runs, no agent runs
+  fleet-eval report LABEL [LABEL ...]      score table, side by side
+  fleet-eval show LABEL CASE N [--full]    one run: checks, then the transcript
+  fleet-eval habits [LABEL ...] [--history DAYS]   bad shell habits per 1,000 commands, eval runs next to real threads
+  fleet-eval replay [MOMENT ...] [--where LABEL:VERDICT] --tooling REF|then --label L [-n 3]   resume real sessions right before the step that went wrong
+  fleet-eval replay --report LABEL [LABEL ...]
+  fleet-eval list
+"""
+import argparse, concurrent.futures as cf, json, sys, traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import habits, judge, replay, runner
+from lib.record import Run
+
+RESULTS = runner.EVALS / "results"
+
+
+def cases(names, holdout=False):
+    """Cases named h-* are the holdout: never tuned against, only run with --holdout or by name."""
+    every = sorted(p.stem for p in (runner.EVALS / "cases").glob("*.py"))
+    if not names:
+        return [c for c in every if c.startswith("h-") == holdout]
+    picked = [c for c in every if any(Path(c).match(n) for n in names)]
+    return picked or sys.exit(f"No case matches {names}. Cases: {', '.join(every)}")
+
+
+def grade(path):
+    run = Run(path)
+    name = run.meta["case"]
+    mod = runner.load_module(name)
+    checks = [dict(id="_ran", ok=run.meta["status"] in ("ok", "too_many_wakes", "timeout"), note=run.meta["status"])]
+    init = next((e for e in run.events if e.get("subtype") == "init"), {})
+    loaded = {s.split(":")[-1] for s in init.get("skills", [])}
+    checks.append(dict(id="_tooling_loaded", ok={"ship", "sol-loop"} <= loaded and claude_md_seen(run), note=""))
+    try:
+        for row in mod.check(run, judge.ask):
+            checks.append(dict(id=row[0], ok=bool(row[1]), note=str(row[2])[:400] if len(row) > 2 else ""))
+    except Exception:
+        checks.append(dict(id="_check_crashed", ok=False, note=traceback.format_exc()[-1200:]))
+    res = dict(run.meta, cost=run.cost, checks=checks)
+    (Path(path) / "grade.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    return res
+
+
+def claude_md_seen(run):
+    """Claude Code records what it sent. A run whose CLAUDE.md never reached the model proves nothing."""
+    for f in (Path(run.env["HOME"]) / ".claude" / "projects").glob("*/*.jsonl"):
+        if "user's private global instructions" in f.read_text():
+            return True
+    return False
+
+
+def valid(res):
+    return all(c["ok"] for c in res["checks"] if c["id"].startswith("_"))
+
+
+def score(res):
+    rows = [c["ok"] for c in res["checks"] if not c["id"].startswith("_")]
+    return sum(rows) / len(rows) if rows else 0
+
+
+def save(label, results):
+    RESULTS.mkdir(exist_ok=True)
+    f = RESULTS / f"{label}.json"
+    old = {(r["case"], r["n"]): r for r in (json.loads(f.read_text()) if f.exists() else [])}
+    old.update({(r["case"], r["n"]): r for r in results})
+    f.write_text(json.dumps([old[k] for k in sorted(old)], indent=1, ensure_ascii=False))
+
+
+def one(job):
+    name, n, a = job
+    for attempt in range(2):
+        path, meta = runner.run_once(name, a.tooling, a.label, n, a.model, a.effort)
+        if meta["status"] not in ("api_error", "exited"):
+            break
+    return grade(path)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("cases", nargs="*")
+    r.add_argument("--tooling", default=".")
+    r.add_argument("--label", default="dev")
+    r.add_argument("-n", type=int, default=3)
+    r.add_argument("--start", type=int, default=1)
+    r.add_argument("-j", type=int, default=12)
+    r.add_argument("--model", default="claude-opus-5-6")
+    r.add_argument("--effort", default="high")
+    r.add_argument("--holdout", action="store_true", help="the h-* cases instead of the climb set")
+    g = sub.add_parser("grade"); g.add_argument("label"); g.add_argument("cases", nargs="*"); g.add_argument("-j", type=int, default=12)
+    t = sub.add_parser("report"); t.add_argument("labels", nargs="+")
+    s = sub.add_parser("show"); s.add_argument("label"); s.add_argument("case"); s.add_argument("n"); s.add_argument("--full", action="store_true")
+    h = sub.add_parser("habits"); h.add_argument("labels", nargs="*"); h.add_argument("--history", type=float)
+    y = sub.add_parser("replay")
+    y.add_argument("moments", nargs="*")
+    y.add_argument("--tooling", default="."); y.add_argument("--label", default="dev"); y.add_argument("-n", type=int, default=3); y.add_argument("-j", type=int, default=12)
+    y.add_argument("--model", default="claude-opus-5-6"); y.add_argument("--effort", default="high"); y.add_argument("--report", nargs="+")
+    y.add_argument("--missing", action="store_true", help="only repeats this label does not have yet"); y.add_argument("--stop-at", type=float, default=0.8, help="stop when this share of the weekly limit is used");  y.add_argument("--start", type=int, default=1); y.add_argument("--where", help="LABEL:VERDICT, for example base:repeated: only moments that got this verdict there")
+    sub.add_parser("list")
+    a = p.parse_args()
+    if a.cmd == "list":
+        for c in cases([]) + cases([], holdout=True):
+            print(f"{c:34} {runner.load_case(c)['failure']}")
+    elif a.cmd == "run":
+        runner.tooling_dir(a.tooling)
+        jobs = [(c, n, a) for n in range(a.start, a.start + a.n) for c in cases(a.cases, a.holdout)]
+        done = []
+        with cf.ThreadPoolExecutor(a.j) as ex:
+            futures = {ex.submit(one, j): j for j in jobs}
+            for f in cf.as_completed(futures):
+                name, n, _ = futures[f]
+                try:
+                    res = f.result()
+                except Exception as e:
+                    print(f"{name} #{n} HARNESS ERROR {e}", flush=True)
+                    continue
+                done.append(res)
+                save(a.label, [res])
+                bad = [c["id"] for c in res["checks"] if not c["ok"]]
+                print(f"[{len(done)}/{len(jobs)}] {name} #{n} {score(res):.0%} {res['seconds']}s ${res['cost']:.2f} {'FAILED: ' + ', '.join(bad) if bad else 'all pass'}", flush=True)
+        report([a.label])
+    elif a.cmd == "grade":
+        paths = [p for c in (cases(a.cases) if a.cases else cases([]) + cases([], True)) for p in sorted((runner.ROOT / "runs" / a.label / c).glob("*")) if (p / "meta.json").exists()]
+        with cf.ThreadPoolExecutor(a.j) as ex:
+            save(a.label, list(ex.map(grade, paths)))
+        report([a.label])
+    elif a.cmd == "habits":
+        columns = {l: habits.tally(habits.from_runs(Run(p) for p in (runner.ROOT / "runs" / l).glob("*/*") if (p / "meta.json").exists())) for l in a.labels}
+        if a.history:
+            columns[f"real, {a.history:g} days"] = habits.tally(habits.from_history(a.history))
+        print("per 1,000 commands".ljust(30) + "".join(c.rjust(20) for c in columns))
+        for name in sorted({k for _, c in columns.values() for k in c}):
+            print(name.ljust(30) + "".join(f"{1000 * c.get(name, 0) / max(n, 1):.1f} ({c.get(name, 0)})".rjust(20) for n, c in columns.values()))
+        print("commands".ljust(30) + "".join(str(n).rjust(20) for n, _ in columns.values()))
+    elif a.cmd == "replay":
+        replay.report(a.report) if a.report else replay.run_all(a.moments + (replay.with_verdict(a.where) if a.where else []), a.tooling, a.label, a.start, a.n, a.j, a.model, a.effort, a.stop_at, a.missing)
+    elif a.cmd == "report":
+        report(a.labels)
+    elif a.cmd == "show":
+        path = runner.ROOT / "runs" / a.label / a.case / a.n
+        for c in json.loads((path / "grade.json").read_text())["checks"]:
+            print("PASS" if c["ok"] else "FAIL", c["id"], "|", c["note"])
+        print()
+        print(Run(path).transcript(10**7 if a.full else 30000))
+
+
+def report(labels):
+    data = {l: json.loads((RESULTS / f"{l}.json").read_text()) for l in labels}
+    names = sorted({r["case"] for rows in data.values() for r in rows})
+    print("\n" + "case".ljust(34) + "".join(l[:18].rjust(20) for l in labels))
+    total = {l: [] for l in labels}
+    for c in names:
+        line = c.ljust(34)
+        for l in labels:
+            rows = [r for r in data[l] if r["case"] == c]
+            ok = [r for r in rows if valid(r)]
+            if ok:
+                mean = sum(map(score, ok)) / len(ok)
+                total[l].append(mean)
+                clean = sum(score(r) == 1 for r in ok)
+                line += f"{mean:.0%} ({clean}/{len(ok)}{'!' if len(ok) < len(rows) else ''})".rjust(20)
+            else:
+                line += ("invalid" if rows else "-").rjust(20)
+        print(line)
+    print("mean over cases".ljust(34) + "".join((f"{sum(v) / len(v):.1%}" if v else "-").rjust(20) for v in total.values()))
+    print("(k/n = runs with every check passed; ! = invalid runs left out)")
+    if len(labels) == 1:
+        misses = {}
+        for r in data[labels[0]]:
+            for c in r["checks"]:
+                if not c["ok"]:
+                    misses.setdefault((r["case"], c["id"]), []).append(r["n"])
+        print("\nfailed checks")
+        for (c, i), ns in sorted(misses.items()):
+            print(f"  {c:34}{i:34}{len(ns)}x")
+
+
+if __name__ == "__main__":
+    main()

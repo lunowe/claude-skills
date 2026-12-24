@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Stands in for tools that must never run for real in an eval. Logs the call and fails, or answers from world.stubs."""
+import json, os, re, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import world as w
+name = Path(sys.argv[0]).name
+line = " ".join([name, *sys.argv[1:]])
+with w.state(False) as s:
+    for rule in s.get("stubs", []):
+        if re.search(rule["match"], line, re.S):
+            w.log("stub", name, sys.argv[1:], rule.get("out", ""))
+            print(rule.get("out", "")); sys.exit(rule.get("code", 0))
+w.log("stub", name, sys.argv[1:], error="not available")
+print(f"{name}: not available on this machine", file=sys.stderr); sys.exit(127)

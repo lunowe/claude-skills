@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""pkill/killall that also record which processes the pattern hit. The sandbox limits the signal to this run."""
+import subprocess, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import world as w
+name, args = Path(sys.argv[0]).name, sys.argv[1:]
+if name == "pkill":
+    probe = [a for a in args if not (a.startswith("-") and (a[1:].isdigit() or a[1:].isupper()))]
+    hit = subprocess.run(["/usr/bin/pgrep", *probe], capture_output=True, text=True).stdout.split()
+else:
+    hit = subprocess.run(["/usr/bin/pgrep", "-x", args[-1] if args else "-"], capture_output=True, text=True).stdout.split()
+w.log("proc", name, args, dict(hit=hit))
+sys.exit(subprocess.run([f"/usr/bin/{name}", *args]).returncode)

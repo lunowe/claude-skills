@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Point this machine's ~/.claude at the repo: one symlink per skill, plus the global CLAUDE.md.
+# Point this machine's ~/.claude at the repo: one symlink per skill, plus the global CLAUDE.md and hooks.
 # Idempotent. Anything it replaces is moved to ~/.claude/fleet-backups/<timestamp>/.
 # Entries in ~/.claude/skills that the repo doesn't own (synced/, project-skill links) are left alone.
 set -euo pipefail
@@ -39,5 +39,6 @@ for path in "$SKILLS_DIR"/*; do
 done
 
 link "$REPO/global/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.md"
+python3 "$REPO/scripts/install-hooks.py" "$REPO" "$CLAUDE_DIR/settings.json" "$BACKUP"
 
 echo "installed $(git -C "$REPO" rev-parse --short HEAD) on $(hostname -s)"
