@@ -31,9 +31,9 @@ This file and my user skills (`~/.claude/skills/<name>`) are symlinks into the `
 
 ## On this machine
 
-- Runs longer than about 10 minutes go under `caffeinate -i`: the Mac sleeps and breaks them.
+- On the Mac only: runs longer than about 10 minutes go under `caffeinate -i`: the Mac sleeps and breaks them.
 - I may have the app you are testing open. Before you send it input, notifications or start/stop commands, list the running instances in a call of its own, read the result, and address only the one you started.
-- The shell is zsh: write `"${image}:tag"`. In `"$image:tag"` zsh reads `:t` as a modifier and cuts the value.
+- On the Mac the shell is zsh: write `"${image}:tag"`. In `"$image:tag"` zsh reads `:t` as a modifier and cuts the value.
 - Backups, exports and results I may need later go into a lasting folder, never into the scratchpad or a temp folder. Tell me the path.
 
 ## Picking the right models for workflows and subagents
