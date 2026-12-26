@@ -12,11 +12,8 @@ Before running a command that changes system state (such as restarts, deletes, o
 
 Stop a process by the PID you saved or by its port, never by name. Other agents run the same programs on this machine.
 
-"Should be done" is not proof, from me either. Before something is deleted or cannot be undone because an earlier step has run, get a read-only count from the live system. If you can't reach it, say it is unverified and make that count a required step before the merge.
 
-Never print secret values. Before you run a command that shows a service's config, variables or environment, pipe it so that only variable names or the one harmless field you need come out.
 
-A file or command that a permission rule blocks is off limits by every other route too: no copy, script, loop or launcher that reads or runs it for you. For env files, use the example file with fake values. A block comes from my settings, not from me in that moment: finish the rest, then tell me what was blocked and what I can run myself.
 
 In most cases, when a (full) rebuild is requested we do not care about legacy support unless specificly mentioned by the user. Rebuild as it would be the first iteration, dont care about legacy support. Rather migrate old data to the new format. We dont support old stuff. Dont be afraid to also get rid of the old code.
 
